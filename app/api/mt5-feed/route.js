@@ -14,17 +14,17 @@ export async function POST(request){
   const s=await saveFeed({...p,timeframe:tf}),r=analyze({...p,timeframe:tf},p);
   const alerts=[];
   if(r.swings?.bos==="вверх"||r.swings?.bos==="вниз")alerts.push({type:"BOS_"+r.swings.bos.toUpperCase(),label:"Пробой структуры "+r.swings.bos});
-  if(r.smt==="бычья SMT")alerts.push({type:"SMT_BULLISH",label:"SMT БЫЧЬЯ → искать BUY после подтверждения структуры вверх"});
-  if(r.smt==="медвежья SMT")alerts.push({type:"SMT_BEARISH",label:"SMT МЕДВЕЖЬЯ → искать SELL после подтверждения структуры вниз"});
+  if(r.smt.startsWith("SMT на BUY"))alerts.push({type:"SMT_BULLISH",label:"SMT на BUY → искать BUY после подтверждения структуры вверх"});
+  if(r.smt.startsWith("SMT на SELL"))alerts.push({type:"SMT_BEARISH",label:"SMT на SELL → искать SELL после подтверждения структуры вниз"});
   if(r.stochasticDivergence==="бычья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic: БЫЧЬЯ ДИВЕРГЕНЦИЯ → искать BUY после подтверждения"});
   if(r.stochasticDivergence==="медвежья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic: МЕДВЕЖЬЯ ДИВЕРГЕНЦИЯ → искать SELL после подтверждения"});
-  if(r.volatility==="расширяется")alerts.push({type:"VOLATILITY_EXPANSION",label:"Волатильность расширяется"});
+  if(r.volatilityChange==="расширяется")alerts.push({type:"VOLATILITY_EXPANSION",label:"Волатильность расширяется"});
   for(const a of alerts){
     const barTime=p.gold.at(-1)?.time??s.lastReceived;
     const key=[tf,a.type,barTime].join(":");
     const fresh=await addEvent({key,timeframe:tf,price:r.price,type:a.type,label:a.label,report:r});
     if(fresh){
-      const msg=["🥇 GULSIYA GOLD · "+tf,a.label,"Цена: "+r.price,"Режим: "+r.marketMode,"Волатильность: "+r.volatility,"Структура: "+r.structure,"SMT: "+r.smt,"Технический уклон (эвристика, не статистическая вероятность): BUY "+r.probability?.buy+"% · SELL "+r.probability?.sell+"%","SMT/Stochastic — фильтр, не команда на вход. Жди sweep и подтверждённый BOS/CHOCH на золоте."].join("\n");
+      const msg=["🥇 GULSIYA GOLD · "+tf,a.label,"Цена: "+r.price,"Режим: "+r.marketMode,"Волатильность: "+r.volatility,"Структура: "+r.structure,"SMT: "+r.smt,"BUY "+r.probability?.buy+"% · SELL "+r.probability?.sell+"% (оценка модели, не гарантия)","SMT/Stochastic — фильтр, не команда на вход. Жди sweep и подтверждённый BOS/CHOCH на золоте."].join("\n");
       try{await sendTelegram(msg)}catch(e){console.error("Telegram alert failed",e)}
     }
   }
