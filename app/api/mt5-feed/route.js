@@ -11,7 +11,7 @@ export async function POST(request){
   const tf=String(p?.timeframe||"").toUpperCase();
   if(!p||!allowed.includes(tf)||!Array.isArray(p.gold)||!Array.isArray(p.silver))return Response.json({ok:false,error:"Expected supported timeframe and gold[]/silver[]"},{status:422});
   if(p.gold.length>300||p.silver.length>300||p.gold.length<20||p.silver.length<20)return Response.json({ok:false,error:"Each symbol must contain 20–300 bars"},{status:422});
-  const s=await saveFeed({...p,timeframe:tf}),r=analyze({...p,timeframe:tf});
+  const s=await saveFeed({...p,timeframe:tf}),r=analyze({...p,timeframe:tf},p);
   const alerts=[];
   if(r.swings?.bos==="вверх"||r.swings?.bos==="вниз")alerts.push({type:"BOS_"+r.swings.bos.toUpperCase(),label:"Пробой структуры "+r.swings.bos});
   if(r.smt==="бычья SMT"||r.smt==="медвежья SMT")alerts.push({type:"SMT",label:r.smt});
