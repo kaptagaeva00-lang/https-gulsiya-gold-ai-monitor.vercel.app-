@@ -21,7 +21,7 @@ export async function POST(request){
     const barTime=p.gold.at(-1)?.time??s.lastReceived;
     const key=[tf,a.type,barTime].join(":");
     const fresh=await addEvent({key,timeframe:tf,price:r.price,type:a.type,label:a.label,report:r});
-    if(fresh&&p.notify!==false){
+    if(fresh){
       const msg=["🥇 GULSIYA GOLD · "+tf,a.label,"Цена: "+r.price,"Режим: "+r.marketMode,"Волатильность: "+r.volatility,"Структура: "+r.structure,"SMT: "+r.smt,"BUY: "+r.probability?.buy+"% · SELL: "+r.probability?.sell+"%","Аналитика, не команда на вход."].join("\n");
       try{await sendTelegram(msg)}catch(e){console.error("Telegram alert failed",e)}
     }
