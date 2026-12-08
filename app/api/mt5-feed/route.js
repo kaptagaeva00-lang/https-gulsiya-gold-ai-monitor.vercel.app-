@@ -19,12 +19,15 @@ export async function POST(request){
   if(r.stochasticDivergence==="бычья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic: БЫЧЬЯ ДИВЕРГЕНЦИЯ → искать BUY после подтверждения"});
   if(r.stochasticDivergence==="медвежья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic: МЕДВЕЖЬЯ ДИВЕРГЕНЦИЯ → искать SELL после подтверждения"});
   if(r.volatilityChange==="расширяется")alerts.push({type:"VOLATILITY_EXPANSION",label:"Волатильность расширяется"});
+  for(const ev of (r.candleAssessment?.events||[])){
+    alerts.push({type:"LEVEL_"+ev.event,label:ev.event+" · "+ev.type+" "+ev.low+"–"+ev.high});
+  }
   for(const a of alerts){
     const barTime=p.gold.at(-1)?.time??s.lastReceived;
     const key=[tf,a.type,barTime].join(":");
     const fresh=await addEvent({key,timeframe:tf,price:r.price,type:a.type,label:a.label,report:r});
     if(fresh){
-      const msg=["🥇 GULSIYA GOLD · "+tf,a.label,"Цена: "+r.price,"Режим: "+r.marketMode,"Волатильность: "+r.volatility,"Структура: "+r.structure,"SMT: "+r.smt,"BUY "+r.probability?.buy+"% · SELL "+r.probability?.sell+"% (оценка модели, не гарантия)","SMT/Stochastic — фильтр, не команда на вход. Жди sweep и подтверждённый BOS/CHOCH на золоте."].join("\n");
+      const msg=["🥇 GULSIYA GOLD · "+tf,a.label,"Цена: "+r.price,"Режим: "+r.marketMode,"Волатильность: "+r.volatility,"ADX: "+(r.adx?.value??"—")+" · тренд: "+(r.trendStrength||"—"),"ATR(14): "+(r.atr??"—"),"Структура: "+r.structure,...(r.smt==="нет подтверждённой SMT"||r.smt==="недостаточно синхронных данных"?[]:["SMT: "+r.smt]),"BUY "+r.probability?.buy+"% · SELL "+r.probability?.sell+"% (оценка модели, не гарантия)","SMT/Stochastic — фильтр, не команда на вход. Жди sweep и подтверждённый BOS/CHOCH на золоте."].join("\n");
       try{await sendTelegram(msg)}catch(e){console.error("Telegram alert failed",e)}
     }
   }
