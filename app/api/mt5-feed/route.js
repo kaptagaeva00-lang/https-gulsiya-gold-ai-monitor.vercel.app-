@@ -9,20 +9,21 @@ export async function POST(request){
   if(!expected||!supplied||supplied!==expected)return Response.json({ok:false,error:"Unauthorized"},{status:401});
   let p;try{p=await request.json()}catch{return Response.json({ok:false,error:"Invalid JSON"},{status:400})}
   const tf=String(p?.timeframe||"").toUpperCase();
-  if(!p||!allowed.includes(tf)||!Array.isArray(p.gold)||!Array.isArray(p.silver))return Response.json({ok:false,error:"Expected supported timeframe and gold[]/silver[]"},{status:422});
+  if(!p||!allowed.includes(tf)||!Array.isArray(p.gold)||!Array.isArray(p.silver))return Response.json({ok:false,error:"Expected supported timeframe and gold[]/silver[]"}, {status:422});
   if(p.gold.length>300||p.silver.length>300||p.gold.length<20||p.silver.length<20)return Response.json({ok:false,error:"Each symbol must contain 20–300 bars"},{status:422});
   const s=await saveFeed({...p,timeframe:tf}),r=analyze({...p,timeframe:tf},p);
   const alerts=[];
   if(r.swings?.bos==="вверх"||r.swings?.bos==="вниз")alerts.push({type:"BOS_"+r.swings.bos.toUpperCase(),label:"Пробой структуры "+r.swings.bos});
   if(r.smt==="бычья SMT"||r.smt==="медвежья SMT")alerts.push({type:"SMT",label:r.smt});
-  if(r.stochasticDivergence==="бычья"||r.stochasticDivergence==="медвежья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic divergence: "+r.stochasticDivergence});
+  if(r.stochasticDivergence==="бычья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic: БЫЧЬЯ ДИВЕРГЕНЦИЯ → искать BUY после подтверждения"});
+  if(r.stochasticDivergence==="медвежья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic: МЕДВЕЖЬЯ ДИВЕРГЕНЦИЯ → искать SELL после подтверждения"});
   if(r.volatility==="расширяется")alerts.push({type:"VOLATILITY_EXPANSION",label:"Волатильность расширяется"});
   for(const a of alerts){
     const barTime=p.gold.at(-1)?.time??s.lastReceived;
     const key=[tf,a.type,barTime].join(":");
     const fresh=await addEvent({key,timeframe:tf,price:r.price,type:a.type,label:a.label,report:r});
     if(fresh){
-      const msg=["🥇 GULSIYA GOLD · "+tf,a.label,"Цена: "+r.price,"Режим: "+r.marketMode,"Волатильность: "+r.volatility,"Структура: "+r.structure,"SMT: "+r.smt,"BUY: "+r.probability?.buy+"% · SELL: "+r.probability?.sell+"%","Аналитика, не команда на вход."].join("\n");
+      const msg=["🥇 GULSIYA GOLD · "+tf,a.label,"Цена: "+r.price,"Режим: "+r.marketMode,"Волатильность: "+r.volatility,"Структура: "+r.structure,"SMT: "+r.smt,"BUY: "+r.probability?.buy+"% · SELL: "+r.probability?.sell+"%","Дивергенция — предупреждение, не команда на вход. Жди подтверждения ценой."].join("\n");
       try{await sendTelegram(msg)}catch(e){console.error("Telegram alert failed",e)}
     }
   }
