@@ -1,6 +1,7 @@
 import { saveFeed, getState, addEvent } from "@/lib/state";
 import { analyze } from "@/lib/analysis";
 import { sendTelegram } from "@/lib/telegram";
+import { assessFixedLevels } from "@/lib/fixed-levels";
 export const runtime="nodejs";
 const allowed=["M1","M2","M3","M5","M15","M30","H1","H4","D1","W1","MN1"];
 
@@ -19,15 +20,18 @@ export async function POST(request){
   if(r.stochasticDivergence==="бычья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic: БЫЧЬЯ ДИВЕРГЕНЦИЯ → искать BUY после подтверждения"});
   if(r.stochasticDivergence==="медвежья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic: МЕДВЕЖЬЯ ДИВЕРГЕНЦИЯ → искать SELL после подтверждения"});
   if(r.volatilityChange==="расширяется")alerts.push({type:"VOLATILITY_EXPANSION",label:"Волатильность расширяется"});
-  for(const ev of (r.candleAssessment?.events||[])){
-    alerts.push({type:"LEVEL_"+ev.event,label:ev.event+" · "+ev.type+" "+ev.low+"–"+ev.high});
+  for(const ev of assessFixedLevels(tf,p.gold)){
+    const label=ev.type==="APPROACH"
+      ? "Приближение к уровню "+ev.price+" (источник "+ev.sourceTf+", расстояние $"+ev.distance+")"
+      : "Касание уровня "+ev.price+" фитилём; закрытие "+(ev.type==="WICK_TOUCH_CLOSE_ABOVE"?"выше":ev.type==="WICK_TOUCH_CLOSE_BELOW"?"ниже":"на уровне")+" (источник "+ev.sourceTf+")";
+    alerts.push({type:"LEVEL_"+ev.type+"_"+ev.sourceTf+"_"+ev.price,label,levelPrice:ev.price,sourceTf:ev.sourceTf});
   }
   for(const a of alerts){
     const barTime=p.gold.at(-1)?.time??s.lastReceived;
-    const key=[tf,a.type,barTime].join(":");
+    const key=[tf,a.type,a.levelPrice??"",a.sourceTf??"",barTime].join(":");
     const fresh=await addEvent({key,timeframe:tf,price:r.price,type:a.type,label:a.label,report:r});
     if(fresh){
-      const msg=["🥇 GULSIYA GOLD · "+tf,a.label,"Цена: "+r.price,"Режим: "+r.marketMode,"Волатильность: "+r.volatility,"ADX: "+(r.adx?.value??"—")+" · тренд: "+(r.trendStrength||"—"),"ATR(14): "+(r.atr??"—"),"Структура: "+r.structure,...(r.smt==="нет подтверждённой SMT"||r.smt==="недостаточно синхронных данных"?[]:["SMT: "+r.smt]),"BUY "+r.probability?.buy+"% · SELL "+r.probability?.sell+"% (оценка модели, не гарантия)","SMT/Stochastic — фильтр, не команда на вход. Жди sweep и подтверждённый BOS/CHOCH на золоте."].join("\n");
+      const msg=["🥇 GULSIYA GOLD · "+tf,a.label,"Цена: "+r.price,...(a.levelPrice!==undefined?["Уровень: "+a.levelPrice+" · источник "+a.sourceTf]:[]),"Режим: "+r.marketMode,"Волатильность: "+r.volatility,"ADX: "+(r.adx?.value??"—")+" · тренд: "+(r.trendStrength||"—"),"ATR(14): "+(r.atr??"—"),"Структура: "+r.structure,...(r.smt==="нет подтверждённой SMT"||r.smt==="недостаточно синхронных данных"?[]:["SMT: "+r.smt]),"BUY "+r.probability?.buy+"% · SELL "+r.probability?.sell+"% (оценка модели, не гарантия)","SMT/Stochastic — фильтр, не команда на вход. Жди sweep и подтверждённый BOS/CHOCH на золоте."].join("\n");
       try{await sendTelegram(msg)}catch(e){console.error("Telegram alert failed",e)}
     }
   }
