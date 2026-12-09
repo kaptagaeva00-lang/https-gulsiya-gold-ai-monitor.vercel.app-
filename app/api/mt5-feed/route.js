@@ -21,12 +21,12 @@ export async function POST(request){
   for(const ev of assessFixedLevels(tf,p.gold)){
     const label=ev.type==="APPROACH"
       ? "Приближение к уровню "+ev.price+" (источник "+ev.sourceTf+", расстояние $"+ev.distance+")"
-      : "Касание уровня "+ev.price+" фитилём; закрытие "+(ev.type==="WICK_TOUCH_CLOSE_ABOVE"?"выше":ev.type==="WICK_TOUCH_CLOSE_BELOW"?"ниже":"на уровне")+" (источник "+ev.sourceTf+")";
+      : (ev.type.startsWith("WICK_")?"Касание уровня "+ev.price+" фитилём; закрытие ":"Пересечение уровня "+ev.price+" телом свечи; закрытие ")+(ev.type.endsWith("_ABOVE")?"выше":ev.type.endsWith("_BELOW")?"ниже":"на уровне")+" (источник "+ev.sourceTf+")";
     alerts.push({type:"LEVEL_"+ev.type+"_"+ev.sourceTf+"_"+ev.price,label,levelPrice:ev.price,sourceTf:ev.sourceTf});
   }
   for(const a of alerts){
     const barTime=p.gold.at(-1)?.time??s.lastReceived;
-    const dedupeWindow=a.type==="APPROACH"?Math.floor(Date.now()/60000):barTime;
+    const dedupeWindow=a.type==="APPROACH"?Math.floor(Date.now()/1800000):barTime;
     const key=[a.type,a.levelPrice??"",a.sourceTf??"",dedupeWindow].join(":");
     const fresh=await addEvent({key,timeframe:tf,price:r.price,type:a.type,label:a.label,report:r});
     if(fresh){
