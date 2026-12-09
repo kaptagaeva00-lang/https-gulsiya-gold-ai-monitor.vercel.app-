@@ -24,10 +24,13 @@ export async function POST(request){
       : (ev.type.startsWith("WICK_")?"Касание уровня "+ev.price+" фитилём; закрытие ":"Пересечение уровня "+ev.price+" телом свечи; закрытие ")+(ev.type.endsWith("_ABOVE")?"выше":ev.type.endsWith("_BELOW")?"ниже":"на уровне")+" (источник "+ev.sourceTf+")";
     alerts.push({type:"LEVEL_"+ev.type+"_"+ev.sourceTf+"_"+ev.price,label,levelPrice:ev.price,sourceTf:ev.sourceTf});
   }
-  for(const a of alerts){
+  // Initial MT5 synchronization uses notify:false: calculate the report but
+  // do not emit historical Telegram alerts. Only newly closed bars notify.
+  for(const a of (p.notify===true?alerts:[])){
     const barTime=p.gold.at(-1)?.time??s.lastReceived;
-    const dedupeWindow=a.type==="APPROACH"?Math.floor(Date.now()/1800000):barTime;
-    const key=a.type==="APPROACH"?[a.type,a.levelPrice??"",a.sourceTf??"",dedupeWindow].join(":"):[tf,a.type,a.levelPrice??"",a.sourceTf??"",barTime].join(":");
+    const isApproach=a.type.startsWith("LEVEL_APPROACH_");
+    const dedupeWindow=isApproach?Math.floor(Date.now()/1800000):barTime;
+    const key=isApproach?["APPROACH",a.levelPrice??"",a.sourceTf??"",dedupeWindow].join(":"):[tf,a.type,a.levelPrice??"",a.sourceTf??"",barTime].join(":");
     const fresh=await addEvent({key,timeframe:tf,price:r.price,type:a.type,label:a.label,report:r});
     if(fresh){
       const higher=["H1","H4","D1","W1","MN1"].filter(x=>["H1","H4","D1","W1","MN1"].indexOf(x)>["H1","H4","D1","W1","MN1"].indexOf(tf)).map(x=>({tf:x,smt:s.latest?.[x]?analyze(s.latest[x]).smt:null})).filter(x=>x.smt&&x.smt!=="нет подтверждённой SMT"&&x.smt!=="недостаточно синхронных данных");
