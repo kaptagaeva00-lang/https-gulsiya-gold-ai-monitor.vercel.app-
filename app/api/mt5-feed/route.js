@@ -27,7 +27,7 @@ export async function POST(request){
   for(const a of alerts){
     const barTime=p.gold.at(-1)?.time??s.lastReceived;
     const dedupeWindow=a.type==="APPROACH"?Math.floor(Date.now()/1800000):barTime;
-    const key=[a.type,a.levelPrice??"",a.sourceTf??"",dedupeWindow].join(":");
+    const key=a.type==="APPROACH"?[a.type,a.levelPrice??"",a.sourceTf??"",dedupeWindow].join(":"):[tf,a.type,a.levelPrice??"",a.sourceTf??"",barTime].join(":");
     const fresh=await addEvent({key,timeframe:tf,price:r.price,type:a.type,label:a.label,report:r});
     if(fresh){
       const higher=["H1","H4","D1","W1","MN1"].filter(x=>["H1","H4","D1","W1","MN1"].indexOf(x)>["H1","H4","D1","W1","MN1"].indexOf(tf)).map(x=>({tf:x,smt:s.latest?.[x]?analyze(s.latest[x]).smt:null})).filter(x=>x.smt&&x.smt!=="нет подтверждённой SMT"&&x.smt!=="недостаточно синхронных данных");
