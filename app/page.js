@@ -2,11 +2,12 @@
 import {useEffect,useState} from "react";
 import {FIXED_LEVELS,APPROACH_USD,levelConfluences} from "@/lib/fixed-levels";
 import FundamentalDashboard from "@/components/fundamental-dashboard";
+import CandleComparison from "@/components/candle-comparison";
 
 const TFS=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
 const TABS=[
  ["overview","Обзор"],["scalp","Режим рынка"],["stochastic","Stochastic 5,3,3"],["structure","Структура"],["levels","Уровни"],
- ["crowd","Скопление ликвидности"],["fundamental","Фундаментальный анализ"],["events","События"]
+ ["crowd","Скопление ликвидности"],["fundamental","Фундаментальный анализ"],["candles","Свечи Biquote"],["events","События"]
 ];
 const fmt=v=>v===null||v===undefined||v===""?"—":v;
 function Panel({title,children}){return <section className="panel"><h2>{title}</h2>{children}</section>}
@@ -42,6 +43,7 @@ export default function Home(){
   {tab==="levels"&&<Panel title="Только фиксированные уровни Gulsiya"><p className="muted small">Автоматические swing-зоны отключены в этом разделе. Источники уровней MN1/W1/D1/H4/H1 сохранены раздельно. Предупреждение о приближении: $3 на всех таймфреймах. Касание фитилём и закрытие свечи — отдельные события.</p><div className="reportgrid">{Object.entries(FIXED_LEVELS).map(([tf,values])=><div className="report" key={tf}><b>{tf} · {values.length} уровней</b><span>{values.map(v=>v.toFixed(2)).join(" · ")}</span></div>)}</div><h3>Совпадающие уровни</h3><div className="reportgrid">{levelConfluences().filter(x=>x.timeframes.length>1).map(x=><div className="report" key={x.price}><b>{x.price.toFixed(2)}</b><span>{x.timeframes.join(" + ")}</span></div>)}</div></Panel>}
   {tab==="crowd"&&<Panel title="Скопление ликвидности"><p className="muted small">Скопление ликвидности. Данные обновляются примерно раз в 30 минут и могут задерживаться. Они не поступают из MT5 Exness.</p><div className="notice"><b>DATA NOT AVAILABLE</b><p>Сейчас снимок данных о скоплении ликвидности недоступен. MT5 Exness не передаёт этот показатель. Панель не подменяет отсутствующие значения расчётными числами.</p><p>Последняя успешная загрузка: {fmt(data?.crowdLiquidity?.updatedAt?new Date(data.crowdLiquidity.updatedAt).toLocaleString("ru-RU",{timeZone:"Asia/Bishkek"}):"нет данных")}.</p></div><p className="muted small">Когда снимок будет получен, здесь появятся цены зон, относительная концентрация сверху/снизу и время последнего обновления.</p></Panel>}
   {tab==="fundamental"&&<FundamentalDashboard fundamental={data?.fundamental} reports={reports}/>}
+  {tab==="candles"&&<CandleComparison/>}
   {tab==="events"&&<Panel title="События и уведомления"><div className="metric"><span className="muted">Telegram</span><b>{data?.telegram?.registered?"Подключён":"Ожидает /start в Telegram"}</b></div>{events.length?events.map((e,i)=><div className="event" key={e.key||i}><b>{e.timeframe} · {e.label||e.type}</b><span className="muted small">{e.price} · {e.at?new Date(e.at).toLocaleString("ru-RU",{timeZone:"Asia/Bishkek"}):""}</span></div>):<p className="muted">События появятся после подтверждённых сигналов.</p>}<p className="muted small">Уведомления формируются по BOS, SMT, дивергенции Stochastic и расширению волатильности. Отправка в Telegram отдельно проверяется по корректному chat ID.</p></Panel>}
   <footer className="muted small">Обновление панели каждые 5 секунд · время Бишкека UTC+6 · {data?.lastReceived?new Date(data.lastReceived).toLocaleString("ru-RU",{timeZone:"Asia/Bishkek"}):"нет пакетов"} · Аналитика, не финансовая рекомендация.</footer>
  </main>
