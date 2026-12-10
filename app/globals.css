@@ -53,3 +53,5 @@ iframe{display:block;max-width:100%}
 .fund-sources small{flex-basis:100%;color:#91a0bb;line-height:1.5}
 @media(max-width:760px){.fund-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.fund-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fund-hero{flex-direction:column}.fund-update{min-width:0}}
 @media(max-width:440px){.fund-nav-btn{font-size:11px;padding:9px 8px;gap:6px}.fund-columns{grid-template-columns:1fr}.fund-value{padding:10px}.fund-value b{font-size:13px}}
+
+.fund-tv-calendar{width:100%;min-height:560px;overflow:hidden}.fund-tv-calendar .tradingview-widget-container__widget{width:100%;min-height:540px}
