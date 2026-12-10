@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const SECTIONS = [["today","Сегодня"],["news","Новости золота"],["before","До новостей"],["after","После новостей"],["month","Прогноз на месяц"],["confluence","Фундаментал + техника"]];
 const fmt = (v) => v === null || v === undefined || v === "" ? "—" : v;
