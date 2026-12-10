@@ -25,6 +25,7 @@ export async function GET(){
     staleTimeframes,
     feedStatus,
     reports,
+    fundamental:s.fundamental||null,
     events:(s.events||[]).filter(e=>!String(e.type||"").startsWith("LEVEL_")||/^LEVEL_(APPROACH|WICK_TOUCH|BODY_CROSS)/.test(String(e.type||""))).slice(0,30),
     persistence:s.persistence||"checking",
     persistenceWarning:s.persistence==="memory_only"?"Сохранение истории недоступно: хранилище временно приостановлено. Текущий поток MT5 принимается, но состояние может сбрасываться.":null,
