@@ -60,7 +60,7 @@ export async function GET() {
     if(gold.length<30) throw new Error(tf+": Biquote XAUUSD returned only "+gold.length+" valid candles");
     const report=analyze({timeframe:tf,gold,silver},{silver});
     const levels=assessFixedLevels(tf,gold);
-    return [tf,{...report,feedFresh:true,feedAgeSeconds:Math.max(0,Math.floor((Date.now()-gold.at(-1).time)/1000)),source:"Biquote",goldBars:gold.length,silverBars:silver.length,barTime:gold.at(-1).time,levelsEvents:levels}];
+    return [tf,{...report,feedFresh:true,feedAgeSeconds:Math.max(0,Math.floor((Date.now()-gold.at(-1).time)/1000)),source:"Biquote",goldBars:gold.length,silverBars:silver.length,silverStatus:silverResult.status==="fulfilled"?"ok":"unavailable",barTime:gold.at(-1).time,levelsEvents:levels}];
   });
   const settled=await Promise.allSettled(jobs);
   const reports={};
