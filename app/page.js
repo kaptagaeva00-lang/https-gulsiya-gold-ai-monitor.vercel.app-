@@ -6,7 +6,7 @@ import FundamentalDashboard from "@/components/fundamental-dashboard";
 const TFS=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
 const TABS=[
  ["overview","Обзор"],["scalp","Режим рынка"],["stochastic","Stochastic 5,3,3"],["structure","Структура"],["levels","Уровни"],
- ["crowd","Скопление ликвидности"],["fundamental","Фундаменталка"],["events","События"]
+ ["crowd","Скопление ликвидности"],["fundamental","Фундаментальный анализ"],["events","События"]
 ];
 const fmt=v=>v===null||v===undefined||v===""?"—":v;
 function Panel({title,children}){return <section className="panel"><h2>{title}</h2>{children}</section>}
