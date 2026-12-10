@@ -35,9 +35,9 @@ export default function CandleComparison() {
     const exness = new Map(data.exnessBars.map((b) => [b.time, b]));
     const rows = data.biquoteBars.map((b) => {
       const e = exness.get(b.time);
-      const delta = e ? b.close - e.close : null;
+      const deltas = e ? { open: b.open - e.open, high: b.high - e.high, low: b.low - e.low, close: b.close - e.close } : null;
       const sameDirection = e ? Math.sign(b.close - b.open) === Math.sign(e.close - e.open) : null;
-      return { ...b, exness: e || null, delta, sameDirection };
+      return { ...b, exness: e || null, deltas, delta: deltas?.close ?? null, sameDirection };
     });
     const matched = rows.filter((r) => r.exness);
     const abs = matched.map((r) => Math.abs(r.delta));
@@ -45,6 +45,7 @@ export default function CandleComparison() {
       rows, matched: matched.length,
       avg: abs.length ? abs.reduce((a, b) => a + b, 0) / abs.length : null,
       max: abs.length ? Math.max(...abs) : null,
+      avgAll: matched.length ? matched.reduce((sum, r) => sum + ["open","high","low","close"].reduce((v, k) => v + Math.abs(r.deltas[k]), 0), 0) / (matched.length * 4) : null,
       same: matched.length ? matched.filter((r) => r.sameDirection).length / matched.length * 100 : null,
     };
   }, [data]);
@@ -63,16 +64,18 @@ export default function CandleComparison() {
         <div className="metric"><span className="muted">Совпало по времени</span><b>{comparison.matched}</b></div>
         <div className="metric"><span className="muted">Средняя разница Close</span><b>{comparison.avg === null ? "—" : "$" + money(comparison.avg)}</b></div>
         <div className="metric"><span className="muted">Макс. разница Close</span><b>{comparison.max === null ? "—" : "$" + money(comparison.max)}</b></div>
+        <div className="metric"><span className="muted">Среднее расхождение O/H/L/C</span><b>{comparison.avgAll === null ? "—" : "$" + money(comparison.avgAll)}</b></div>
         <div className="metric"><span className="muted">Совпало направление</span><b>{comparison.same === null ? "—" : comparison.same.toFixed(1) + "%"}</b></div>
       </div>
       {!comparison.matched && <div className="fund-empty"><b>НЕТ СОВПАДАЮЩИХ ВРЕМЕННЫХ МЕТОК</b><span>Сравнение появится, когда Exness MT5 пришлёт историю выбранного таймфрейма. Проверьте также, совпадает ли время открытия свечей в обоих источниках.</span></div>}
       <div className="candle-table-wrap">
         <table className="candle-table">
-          <thead><tr><th>Время Бишкека</th><th>Biquote O</th><th>H</th><th>L</th><th>C</th><th>Exness C</th><th>Δ Close</th><th>Направление</th></tr></thead>
+          <thead><tr><th>Время Бишкека</th><th colSpan="4">Biquote · O/H/L/C</th><th colSpan="4">Exness · O/H/L/C</th><th colSpan="4">Разница · Biquote − Exness</th><th>Свеча</th></tr></thead>
           <tbody>{comparison.rows.slice().reverse().map((b) => <tr key={b.time}>
-            <td>{timeLabel(b.time)}</td><td>{money(b.open)}</td><td>{money(b.high)}</td><td>{money(b.low)}</td><td>{money(b.close)}</td>
-            <td>{b.exness ? money(b.exness.close) : "—"}</td>
-            <td className={b.delta === null ? "" : b.delta > 0 ? "positive" : b.delta < 0 ? "negative" : ""}>{b.delta === null ? "—" : signed(b.delta)}</td>
+            <td>{timeLabel(b.time)}</td>
+            <td>{money(b.open)}</td><td>{money(b.high)}</td><td>{money(b.low)}</td><td>{money(b.close)}</td>
+            <td>{b.exness ? money(b.exness.open) : "—"}</td><td>{b.exness ? money(b.exness.high) : "—"}</td><td>{b.exness ? money(b.exness.low) : "—"}</td><td>{b.exness ? money(b.exness.close) : "—"}</td>
+            {["open","high","low","close"].map((k) => <td key={k} className={!b.deltas ? "" : b.deltas[k] > 0 ? "positive" : b.deltas[k] < 0 ? "negative" : ""}>{b.deltas ? signed(b.deltas[k]) : "—"}</td>)}
             <td>{b.exness ? (b.sameDirection ? "Совпало" : "Различается") : "Нет пары"}</td>
           </tr>)}</tbody>
         </table>
