@@ -10,3 +10,13 @@
 .tfcard .split{margin:8px 0}
 a{color:#9fcaff;text-decoration:underline;text-underline-offset:3px}
 iframe{display:block;max-width:100%}
+
+
+.doji-stack{display:grid;grid-template-columns:1fr;gap:12px}
+.doji-card{background:#0b1425;border:1px solid #263650;border-radius:13px;padding:13px;min-width:0}
+.doji-card-head,.doji-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.doji-card-head{margin-bottom:10px}
+.doji-meta{font-size:13px}
+.doji-chart-wrap{width:100%;overflow:hidden;border-radius:8px;background:#080f1d}
+.doji-chart{display:block;width:100%;height:auto;min-height:130px}
+.doji-legend{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:9px;font-size:12px}
