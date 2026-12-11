@@ -62,7 +62,7 @@ function fixedLevelSnapshot(tf,data,price){
 function tfDirection(r){return r?.trend==="бычья"?"BUY":r?.trend==="медвежья"?"SELL":(r?.probability?.buy??50)>=60?"BUY":(r?.probability?.sell??50)>=60?"SELL":"Смешанно";}
 function horizonSummary(name,tfs,reports){const rows=tfs.map(tf=>reports[tf]).filter(r=>r?.status==="ok");if(!rows.length)return name+": нет данных";const dirs=rows.map(tfDirection),buy=dirs.filter(x=>x==="BUY").length,sell=dirs.filter(x=>x==="SELL").length;return name+": "+(buy>sell?"BUY преобладает":sell>buy?"SELL преобладает":"направления расходятся")+" · "+tfs.map(tf=>tf+" "+(reports[tf]?.status==="ok"?tfDirection(reports[tf]):"нет данных")).join(" / ");}
 function FrameCard({tf,r,data,tz}){
- const ok=r?.status==="ok"&&r?.feedFresh!==false,liq=nearestLiquidity(r),level=["MN1","W1","D1","H4","H1"].includes(tf)?fixedLevelSnapshot(tf,data,Number(r?.price)):null;
+ const ok=r?.status==="ok"&&r?.feedFresh!==false,liq=nearestLiquidity(r),isHtf=["MN1","W1","D1","H4","H1"].includes(tf),level=fixedLevelSnapshot(tf,data,Number(r?.price));
  const smt=/^SMT (BUY|SELL)$/.test(String(r?.smt||""))?r.smt:null;
  const stoch=r?.stochasticDivergence==="бычья"?"Stochastic BUY":r?.stochasticDivergence==="медвежья"?"Stochastic SELL":null;
  const dominance=r?.adx?.direction||"нет данных";
@@ -74,7 +74,7 @@ function FrameCard({tf,r,data,tz}){
  <p className="small muted">Импульс: {r.impulse?.direction?r.impulse.direction+" · "+r.impulse.state:r.marketMode==="Импульс"?"импульс":"нет нового импульса"}</p>
  <p className="small muted">Ближайшая ликвидность: {liq?liq.kind+" "+liq.side+" · "+fmt(liq.price)+" · "+fmt(Math.abs(liq.price-Number(r.price)))+" USD":"нет данных"}</p>
  {smt&&<p className="small">Подтверждение: <b>{smt}</b></p>}{stoch&&<p className="small">Подтверждение: <b>{stoch}</b></p>}
- {level&&<><p className="small muted">Ближайшие HTF уровни: {level.above?.source} {fmt(level.above?.price)} сверху · {level.below?.source} {fmt(level.below?.price)} снизу</p><p className="small">{level.state}</p></>}
+ {level&&<><p className="small muted">Ближайшие HTF уровни: {level.above?.source||"—"} {fmt(level.above?.price)} сверху · {level.below?.source||"—"} {fmt(level.below?.price)} снизу</p>{isHtf&&<p className="small">{level.state}</p>}</>}
  <p className="small muted">Последняя закрытая свеча: {r.barTime?new Date(r.barTime).toLocaleString("ru-RU",{timeZone:tz}):"—"}</p></>:<p className="small muted">Нет свежих данных EXNESS MT5 по этому таймфрейму.</p>}
  </article>;
 }
