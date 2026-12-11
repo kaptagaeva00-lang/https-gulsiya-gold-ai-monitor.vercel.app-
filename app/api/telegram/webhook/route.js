@@ -10,7 +10,7 @@ const MENU={inline_keyboard:[
  [{text:"Прогноз на 30 дней",callback_data:"fund_30"}],
  [{text:"Фундаментал + техника",callback_data:"combined"},{text:"Режим рынка / скальпинг",callback_data:"regime"}],
  [{text:"Мультитаймфрейм",callback_data:"overview"},{text:"Мои уровни",callback_data:"levels"}],
- [{text:"Скопление ликвидности",callback_data:"crowd"}]
+ [{text:"Ликвидность",callback_data:"crowd"}]
 ]};
 const RESPONSES={
  fund_today:"ФУНДАМЕНТАЛЬНЫЙ АНАЛИЗ СЕГОДНЯ\nСбор и проверка новостной ленты ещё не подключены. До появления подтверждённых событий не формирую BUY/SELL-уклон и не показываю выдуманные новости. Время проекта: Бишкек, UTC+6.",
@@ -19,10 +19,10 @@ const RESPONSES={
  fund_after:"ПРОГНОЗ ПОСЛЕ НОВОСТЕЙ\nФактическое значение сравнивается с прогнозом и предыдущим; затем оцениваются реальная реакция XAUUSD, доллара и доходностей. Сейчас фактические данные не подключены.",
  fund_30:"ПРОГНОЗ НА 30 ДНЕЙ\nРаздел должен строить сценарии, а не обещать точную цену: NFP, CPI, PCE, FOMC, доходности, доллар и геополитические факторы. Сейчас подтверждённый макрокалендарь не загружен.",
  combined:"ФУНДАМЕНТАЛЬНЫЙ + ТЕХНИЧЕСКИЙ АНАЛИЗ\nСопоставление будет доступно после подключения новостного источника. При расхождении фундаментального и технического направлений система должна предупреждать о конфликте и ждать подтверждения стратегии.",
- crowd:"СКОПЛЕНИЕ ЛИКВИДНОСТИ\nDATA NOT AVAILABLE. Внешний снимок зон не получен. Эти данные обновляются примерно раз в 30 минут и могут задерживаться; MT5 не является источником этой карты."
+ crowd:"ЛИКВИДНОСТЬ\nDATA NOT AVAILABLE. Внешний снимок зон не получен. Эти данные обновляются примерно раз в 30 минут и могут задерживаться; MT5 не является источником этой карты."
 };
 async function answerCallback(id){
- const token=process.env.TELEGRAM_BOT_TOKEN||process.env.TELEGRAM_BOT_TOKEN1;
+ const token=process.env.TELEGRAM_BOT_TOKEN;
  if(!token||!id)return;
  await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({callback_query_id:id})}).catch(()=>{});
 }
