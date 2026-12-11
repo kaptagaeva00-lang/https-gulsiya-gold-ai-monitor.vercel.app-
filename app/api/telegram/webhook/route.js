@@ -25,6 +25,7 @@ async function answerCallback(id){
  if(!token||!id)return;
  await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({callback_query_id:id})}).catch(()=>{});
 }
+function dominance(r){const a=r?.adx||{},p=Number(a.plusDI),m=Number(a.minusDI);return Number.isFinite(p)&&Number.isFinite(m)?p>m?"покупатели преобладают":m>p?"продавцы преобладают":"баланс покупателей и продавцов":a.direction||"нет данных";}
 async function getExnessData(){
  const base=(process.env.NEXT_PUBLIC_MONITOR_URL||(process.env.VERCEL_URL?"https://"+process.env.VERCEL_URL:"https://gulsiya-gold-ai-monitor.vercel.app")).replace(/\/$/,"");
  const response=await fetch(base+"/api/monitor",{cache:"no-store",signal:AbortSignal.timeout(12000)});
@@ -38,7 +39,7 @@ function marketOverview(data){
 }
 function marketRegime(data){
  const reports=data?.reports||{},groups=[["SCALPING",["M1","M2","M3","M5"]],["INTRADAY",["M15","M30","H1"]],["SWING",["H4","D1","W1","MN1"]]];
- return "РЕЖИМ РЫНКА · EXNESS MT5\n"+groups.map(([name,tfs])=>name+"\n"+tfs.map(tf=>{const r=reports[tf];return tf+": "+(r?.marketMode||"нет данных")+" · ADX "+(r?.trendStrength||"—")+" · "+(r?.adx?.direction||"—")+" · ATR "+(r?.atrStrength||"—")+" · волатильность "+(r?.volatility||"—")+" · "+(r?.scalpGuidance||"—");}).join("\n")).join("\n\n");
+ return "РЕЖИМ РЫНКА · EXNESS MT5\n"+groups.map(([name,tfs])=>name+"\n"+tfs.map(tf=>{const r=reports[tf];return tf+": "+(r?.marketMode||"нет данных")+" · ADX "+(r?.trendStrength||"—")+" · "+dominance(r)+" · ATR "+(r?.atrStrength||"—")+" · волатильность "+(r?.volatility||"—")+" · "+(r?.scalpGuidance||"—");}).join("\n")).join("\n\n");
 }
 function liquidityText(data){
  const x=data?.liquidity||{},reports=data?.reports||{},tfs=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
