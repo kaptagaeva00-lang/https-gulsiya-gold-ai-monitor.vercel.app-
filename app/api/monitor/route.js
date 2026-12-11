@@ -1,6 +1,7 @@
 import { buildAllDojiLevels } from "@/lib/doji-levels";
 import { getState } from "@/lib/state";
 import { analyze } from "@/lib/analysis";
+import { FIXED_LEVELS, assessFixedLevels, levelConfluences } from "@/lib/fixed-levels";
 export const dynamic="force-dynamic";
 const TF_SECONDS={M1:60,M2:120,M3:180,M5:300,M15:900,M30:1800,H1:3600,H4:14400,D1:86400,W1:604800,MN1:2592000};
 const TFS=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
@@ -11,7 +12,7 @@ function sessionRange(bars,tz,startMinute,endMinute){if(!bars.length)return {hig
 function buildLiquiditySnapshot(latest){const d=closedBars("D1",latest).at(-1),w=closedBars("W1",latest).at(-1),m=closedBars("MN1",latest).at(-1),m5=closedBars("M5",latest).slice(-300);const rawD=Array.isArray(latest?.D1?.gold)?latest.D1.gold:[];const pocByTf=Object.fromEntries(TFS.map(tf=>[tf,estimatePoc(latest?.[tf]?.gold||[])]));return {PDH:d?.high??null,PDL:d?.low??null,PWH:w?.high??null,PWL:w?.low??null,PMH:m?.high??null,PML:m?.low??null,dailyOpen:rawD.at(-1)?.open??null,asia:sessionRange(m5,"Asia/Tokyo",540,1080),london:sessionRange(m5,"Europe/London",420,960),newYork:sessionRange(m5,"America/New_York",480,1020),pocByTf}}
 export async function GET(){
   const s=await getState(),now=Date.now();
-  const reports={},feedStatus={};
+  const reports={},feedStatus={},fixedLevelEvents=[];
   for(const [tf,p] of Object.entries(s.latest||{})){
     const receivedAt=p.receivedAt||s.lastReceived;
     const ageSeconds=receivedAt?Math.max(0,Math.floor((now-Date.parse(receivedAt))/1000)):null;
@@ -20,6 +21,7 @@ export async function GET(){
     const report=analyze(p);
     reports[tf]={...report,feedAgeSeconds:ageSeconds,feedFresh:fresh};
     feedStatus[tf]={fresh,ageSeconds,staleAfter};
+    fixedLevelEvents.push(...assessFixedLevels(tf,closedBars(tf,s.latest||{})));
   }
   const freshTimeframes=Object.entries(feedStatus).filter(([,v])=>v.fresh).map(([tf])=>tf);
   const staleTimeframes=Object.entries(feedStatus).filter(([,v])=>!v.fresh).map(([tf])=>tf);
@@ -32,6 +34,9 @@ export async function GET(){
     staleTimeframes,
     feedStatus,
     reports,
+    fixedLevels: FIXED_LEVELS,
+    fixedLevelConfluences: levelConfluences(),
+    fixedLevelEvents,
     dojiLevels: buildAllDojiLevels(s.latest||{}),
     liquidity: buildLiquiditySnapshot(s.latest||{}),
     events:(s.events||[]).filter(e=>!String(e.type||"").startsWith("LEVEL_")||/^LEVEL_(APPROACH|WICK_TOUCH|BODY_CROSS)/.test(String(e.type||""))).slice(0,30),
