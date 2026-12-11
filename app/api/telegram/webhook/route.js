@@ -58,6 +58,7 @@ export async function POST(request){
   await answerCallback(callback.id);
   const key=String(callback.data||"");
   let response=RESPONSES[key]||"Выбери раздел в меню.";
+  if(key==="overview")response="Полный мультитаймфреймный обзор доступен на сайте: https://gulsiya-gold-ai-monitor.vercel.app/?tab=overview";
   if(["regime","crowd"].includes(key)){
    try{const data=await getExnessData();if(key==="regime")response=marketRegime(data);else response=liquidityText(data);}
    catch(error){response="Не удалось получить свежие данные EXNESS MT5: "+(error.message||"ошибка источника")+". Попробуй позже.";}
