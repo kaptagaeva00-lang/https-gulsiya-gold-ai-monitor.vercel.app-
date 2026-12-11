@@ -72,7 +72,14 @@ function aggregate(bars, tf) {
       current.tickVolume += bar.tickVolume || 0;
     }
   }
-  return [...groups.values()].sort((a,b) => a.time-b.time);
+  const now=Date.now();
+  const endOf=(start)=>{
+    if(tf==="M2"||tf==="M3")return start+Number(tf.slice(1))*60000;
+    if(tf==="W1")return start+7*86400000;
+    if(tf==="MN1"){const d=new Date(start);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1);}
+    return start;
+  };
+  return [...groups.values()].filter(bar=>endOf(bar.time)<=now).sort((a,b) => a.time-b.time);
 }
 async function goldBars(tf, cache) {
   if (DIRECT[tf]) {
@@ -106,7 +113,9 @@ function dojiSnapshot(reports){
   return result;
 }
 function referenceSnapshot(reports,openBar){
-  const d=asArray(reports?.D1?.candles),w=asArray(reports?.W1?.candles),pd=d.at(-1),pw=w.at(-1),dailyOpen=openBar?.open??null;
+  const d=asArray(reports?.D1?.candles),w=asArray(reports?.W1?.candles);
+  const now=new Date(),weekStart=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()-((now.getUTCDay()+6)%7));
+  const completedWeeks=w.filter(bar=>Number(bar.time)<weekStart),pd=d.at(-1),pw=completedWeeks.at(-1),dailyOpen=openBar?.open??null;
   return {PDL:pd?.low??null,PDH:pd?.high??null,PDClose:pd?.close??null,PWL:pw?.low??null,PWH:pw?.high??null,PWClose:pw?.close??null,dailyOpen:dailyOpen==null?null:Number(dailyOpen),dailyGap:dailyOpen!=null&&pd?.close!=null?Number((dailyOpen-pd.close).toFixed(3)):null,dailyGapState:dailyOpen==null||pd?.close==null?"недостаточно данных":dailyOpen>pd.close?"гэп вверх":dailyOpen<pd.close?"гэп вниз":"без гэпа"};
 }
 
