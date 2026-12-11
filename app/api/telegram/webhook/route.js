@@ -56,7 +56,7 @@ function marketRegime(data){
 function liquidityText(data){
  const x=data?.liquidity||{},reports=data?.reports||{},tfs=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
  const refs=["PDH/PDL "+(x.PDH??"—")+"/"+(x.PDL??"—"),"PWH/PWL "+(x.PWH??"—")+"/"+(x.PWL??"—"),"PMH/PML "+(x.PMH??"—")+"/"+(x.PML??"—"),"Asia H/L "+(x.asia?.high??"—")+"/"+(x.asia?.low??"—"),"London H/L "+(x.london?.high??"—")+"/"+(x.london?.low??"—"),"New York H/L "+(x.newYork?.high??"—")+"/"+(x.newYork?.low??"—")];
- const rows=tfs.map(tf=>{const r=reports[tf],p=x.pocByTf?.[tf];return tf+": BSL "+(r?.levels?.above?.slice(-2).join("/")||"—")+" · SSL "+(r?.levels?.below?.slice(-2).join("/")||"—")+" · EQH "+(r?.levels?.equalHighs?.map(v=>v.price).join("/")||"—")+" · EQL "+(r?.levels?.equalLows?.map(v=>v.price).join("/")||"—")+" · POC~ "+(p?.price??"—")+" · sweep "+(r?.liquiditySweep?.label||"не подтверждён");});
+ const rows=tfs.map(tf=>{const r=reports[tf],p=x.pocByTf?.[tf];return tf+": BSL "+(r?.levels?.above?.slice(-2).join("/")||"—")+" · SSL "+(r?.levels?.below?.slice(-2).join("/")||"—")+" · EQH "+(r?.levels?.equalHighs?.map(v=>v.price).join("/")||"—")+" · EQL "+(r?.levels?.equalLows?.map(v=>v.price).join("/")||"—")+" · POC~ "+(p?.price??"—");});
  return "КАРТА ЛИКВИДНОСТИ · EXNESS MT5\n"+refs.join("\n")+"\n\n"+rows.join("\n")+"\n\nBSL/SSL, swing, EQH/EQL и IDM — технические зоны вероятной ликвидности. Реальные стопы других участников и стакан Exness не передаёт.";
 }
 
