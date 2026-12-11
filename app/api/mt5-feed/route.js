@@ -1,9 +1,31 @@
-import { saveFeed, getState, addEvent } from "@/lib/state";
+import { saveFeed, getState, addEvent, setSignalState } from "@/lib/state";
 import { analyze } from "@/lib/analysis";
 import { sendTelegram } from "@/lib/telegram";
-import { assessFixedLevels } from "@/lib/fixed-levels";
+import { assessFixedLevels, levelConfluences } from "@/lib/fixed-levels";
+
 export const runtime="nodejs";
 const allowed=["M1","M2","M3","M5","M15","M30","H1","H4","D1","W1","MN1"];
+const HTF=["H1","H4","D1"];
+const CONFIRMED_SMT=/^SMT (BUY|SELL)$/;
+
+function confirmedStoch(value){
+  if(value==="бычья")return "BUY";
+  if(value==="медвежья")return "SELL";
+  return null;
+}
+function levelAlert(ev,confluences){
+  const shared=confluences.find(x=>Math.abs(Number(x.price)-Number(ev.price))<.011)?.timeframes||[ev.sourceTf];
+  let label;
+  if(String(ev.type).startsWith("WICK_")){
+    label=ev.sourceTf+" · фитиль вышел за "+ev.price+", но свеча закрылась "+(Number(ev.close)>Number(ev.price)?"выше":"ниже")+". Пробой телом не подтверждён.";
+  }else if(String(ev.type).includes("CLOSE_ABOVE")){
+    label=ev.sourceTf+" закрылся выше HTF-уровня "+ev.price+" · BUY-сценарий. Ищем вход после удержания/ретеста.";
+  }else{
+    label=ev.sourceTf+" закрылся ниже HTF-уровня "+ev.price+" · SELL-сценарий; обратное закрытие отменит BUY-сценарий.";
+  }
+  if(shared.length>1)label+=" Совпадение уровней "+shared.join(" / ")+": вероятность чистой отработки отдельного уровня ниже.";
+  return label;
+}
 
 export async function POST(request){
   const expected=process.env.MT5_INGEST_SECRET,supplied=request.headers.get("x-monitor-key");
@@ -12,36 +34,73 @@ export async function POST(request){
   const tf=String(p?.timeframe||"").toUpperCase();
   if(!p||!allowed.includes(tf)||!Array.isArray(p.gold)||!Array.isArray(p.silver))return Response.json({ok:false,error:"Expected supported timeframe and gold[]/silver[]"}, {status:422});
   if(p.gold.length>300||p.silver.length>300||p.gold.length<20||p.silver.length<20)return Response.json({ok:false,error:"Each symbol must contain 20–300 bars"},{status:422});
-  const s=await saveFeed({...p,timeframe:tf}),r=analyze({...p,timeframe:tf},p);
-  const alerts=[];
-  if(r.swings?.bos==="вверх"||r.swings?.bos==="вниз")alerts.push({type:"BOS_"+r.swings.bos.toUpperCase(),label:"Пробой структуры "+r.swings.bos});
-  if(r.stochasticDivergence==="бычья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic: БЫЧЬЯ ДИВЕРГЕНЦИЯ → искать BUY после подтверждения"});
-  if(r.stochasticDivergence==="медвежья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic: МЕДВЕЖЬЯ ДИВЕРГЕНЦИЯ → искать SELL после подтверждения"});
-  if(r.volatilityChange==="расширяется")alerts.push({type:"VOLATILITY_EXPANSION",label:"Волатильность расширяется"});
-  for(const ev of assessFixedLevels(tf,p.gold)){
-    const label=ev.type==="APPROACH"
-      ? "Приближение к уровню "+ev.price+" (источник "+ev.sourceTf+", расстояние $"+ev.distance+")"
-      : (ev.type.startsWith("WICK_")?"Касание уровня "+ev.price+" фитилём; закрытие ":"Пересечение уровня "+ev.price+" телом свечи; закрытие ")+(ev.type.endsWith("_ABOVE")?"выше":ev.type.endsWith("_BELOW")?"ниже":"на уровне")+" (источник "+ev.sourceTf+")";
-    alerts.push({type:"LEVEL_"+ev.type+"_"+ev.sourceTf+"_"+ev.price,label,levelPrice:ev.price,sourceTf:ev.sourceTf});
+
+  const before=await getState(),previous=before.signalStates?.[tf]||{};
+  const state=await saveFeed({...p,timeframe:tf});
+  const report=analyze({...p,timeframe:tf},p),barTime=p.gold.at(-1)?.time??state.lastReceived;
+  const nextState={...previous},candidates=[];
+
+  const currentSmt=CONFIRMED_SMT.test(String(report.smt||""))?report.smt:null;
+  if(currentSmt&&currentSmt!==previous.smt){
+    if(previous.smt)candidates.push({type:"SMT_CANCEL",label:previous.smt+" — "+tf+" отменён, больше неактуален"});
+    candidates.push({type:"SMT_APPEARED",label:currentSmt+" — "+tf});
+  }else if(!currentSmt&&previous.smt){
+    candidates.push({type:"SMT_CANCEL",label:previous.smt+" — "+tf+" отменён, больше неактуален"});
   }
-  // Initial MT5 synchronization uses notify:false: calculate the report but
-  // do not emit historical Telegram alerts. Only newly closed bars notify.
-  for(const a of (p.notify===true?alerts:[])){
-    const barTime=p.gold.at(-1)?.time??s.lastReceived;
-    const isApproach=a.type.startsWith("LEVEL_APPROACH_");
-    const dedupeWindow=isApproach?Math.floor(Date.now()/1800000):barTime;
-    const key=isApproach?["APPROACH",a.levelPrice??"",a.sourceTf??"",dedupeWindow].join(":"):[tf,a.type,a.levelPrice??"",a.sourceTf??"",barTime].join(":");
-    const fresh=await addEvent({key,timeframe:tf,price:r.price,type:a.type,label:a.label,report:r});
-    if(fresh){
-      const higher=["H1","H4","D1","W1","MN1"].filter(x=>["H1","H4","D1","W1","MN1"].indexOf(x)>["H1","H4","D1","W1","MN1"].indexOf(tf)).map(x=>({tf:x,smt:s.latest?.[x]?analyze(s.latest[x]).smt:null})).filter(x=>x.smt&&x.smt!=="нет подтверждённой SMT"&&x.smt!=="недостаточно синхронных данных");
-      const smtContext=higher.map(x=>x.tf+": "+x.smt).join(" · ");
-      const msg=["🥇 GULSIYA GOLD · "+tf,a.label,"Цена: "+r.price,...(a.levelPrice!==undefined?["Уровень: "+a.levelPrice+" · "+a.sourceTf]:[]),...(smtContext?["SMT старших ТФ: "+smtContext]:[]),"Режим: "+r.marketMode,"Фаза: "+r.phase,"ADX: "+(r.trendStrength||"—")+" · преобладают "+(r.adx?.direction||"—"),"ATR: "+(r.atrStrength||"—")+" · волатильность "+r.volatility,"Структура: "+r.trend+" · "+r.structure,...(r.smt==="нет подтверждённой SMT"||r.smt==="недостаточно синхронных данных"?[]:["SMT: "+r.smt]),"BUY "+r.probability?.buy+"% · SELL "+r.probability?.sell+"%","Тактика: "+r.scalpGuidance].join("\n");
-      try{await sendTelegram(msg)}catch(e){console.error("Telegram alert failed",e)}
+  nextState.smt=currentSmt;
+
+  const currentStoch=confirmedStoch(report.stochasticDivergence);
+  if(currentStoch&&currentStoch!==previous.stoch){
+    if(previous.stoch)candidates.push({type:"STOCHASTIC_CANCEL",label:"Дивергенция Stochastic "+previous.stoch+" — "+tf+" отменена, больше неактуальна"});
+    candidates.push({type:"STOCHASTIC_APPEARED",label:"Дивергенция Stochastic "+currentStoch+" — "+tf});
+  }else if(!currentStoch&&previous.stoch){
+    candidates.push({type:"STOCHASTIC_CANCEL",label:"Дивергенция Stochastic "+previous.stoch+" — "+tf+" отменена, больше неактуальна"});
+  }
+  nextState.stoch=currentStoch;
+
+  const bos=report.swings?.bos||null;
+  if(bos&&bos!==previous.bos)candidates.push({type:"STRUCTURE_CHANGE",label:"BOS "+(bos==="вверх"?"BUY":"SELL")+" — "+tf});
+  nextState.bos=bos;
+
+  const impulse=report.impulse||{},impulseKey=impulse.direction&&impulse.state?impulse.direction+":"+impulse.state:null;
+  if(impulse.direction&&impulse.state==="усиливается"&&impulseKey!==previous.impulse)candidates.push({type:"IMPULSE_STRENGTHENING",label:"Импульс "+impulse.direction+" усиливается — "+tf});
+  if(impulse.direction&&impulse.state==="ослабевает"&&previous.impulse?.endsWith(":усиливается"))candidates.push({type:"IMPULSE_WEAKENING",label:"Импульс "+impulse.direction+" ослабевает — "+tf});
+  nextState.impulse=impulseKey;
+
+  const confluences=levelConfluences();
+  for(const ev of assessFixedLevels(tf,p.gold)){
+    if(ev.type==="APPROACH"&&!HTF.includes(tf))continue;
+    if(ev.type!=="APPROACH"&&ev.sourceTf!==tf)continue;
+    if(ev.type!=="APPROACH"&&!String(ev.type).startsWith("WICK_")&&!String(ev.type).startsWith("BODY_CROSS"))continue;
+    const isApproach=ev.type==="APPROACH";
+    const label=isApproach
+      ?"Цена приближается к HTF-уровню "+ev.price+" ("+ev.sourceTf+", расстояние $"+ev.distance+")"
+      :levelAlert(ev,confluences);
+    const key=isApproach
+      ?["APPROACH",tf,ev.sourceTf,ev.price,Math.floor(Date.now()/1800000)].join(":")
+      :[tf,ev.type,ev.sourceTf,ev.price,barTime].join(":");
+    const fresh=await addEvent({key,timeframe:tf,price:report.price,type:"LEVEL_"+ev.type+"_"+ev.sourceTf+"_"+ev.price,label,levelPrice:ev.price,sourceTf:ev.sourceTf,report});
+    if(fresh)candidates.push({type:"HTF_LEVEL",label,key});
+  }
+
+  await setSignalState(tf,nextState);
+  const outgoing=[];
+  if(p.notify===true){
+    for(const candidate of candidates){
+      const key=candidate.key||[tf,candidate.type,candidate.label,barTime].join(":");
+      if(candidate.type==="HTF_LEVEL"){outgoing.push(candidate);continue;}
+      const fresh=await addEvent({key,timeframe:tf,price:report.price,type:candidate.type,label:candidate.label,report});
+      if(fresh)outgoing.push(candidate);
     }
   }
-  return Response.json({ok:true,received:true,timeframe:tf,report:r,alerts,packetCount:s.packetCount,persistence:s.persistence||"memory_only"});
+  if(outgoing.length){
+    const message=["GULSIYA · EXNESS MT5 · "+tf,"Цена: "+report.price,...outgoing.map(x=>x.label)].join("\n");
+    try{await sendTelegram(message)}catch(error){console.error("Telegram alert failed",error)}
+  }
+  return Response.json({ok:true,received:true,timeframe:tf,report,alerts:outgoing,packetCount:state.packetCount,persistence:state.persistence||"memory_only"});
 }
+
 export async function GET(){
-  const s=await getState();
-  return Response.json({ok:true,packetCount:s.packetCount||0,lastReceived:s.lastReceived,timeframes:Object.keys(s.latest||{}),latest:Object.fromEntries(Object.entries(s.latest||{}).map(([k,v])=>[k,{goldBars:v.gold?.length||0,silverBars:v.silver?.length||0,notify:v.notify}])),persistence:s.persistence||(process.env.BLOB_READ_WRITE_TOKEN?"vercel_blob_private":"memory_only")});
+  const state=await getState();
+  return Response.json({ok:true,packetCount:state.packetCount||0,lastReceived:state.lastReceived,timeframes:Object.keys(state.latest||{}),latest:Object.fromEntries(Object.entries(state.latest||{}).map(([tf,value])=>[tf,{goldBars:value.gold?.length||0,silverBars:value.silver?.length||0,notify:value.notify}])),persistence:state.persistence||(process.env.BLOB_READ_WRITE_TOKEN?"vercel_blob_private":"memory_only")});
 }
