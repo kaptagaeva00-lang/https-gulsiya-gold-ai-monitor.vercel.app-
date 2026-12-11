@@ -124,11 +124,12 @@ export async function GET() {
   const cache = new Map();
   const jobs = TFS.map(async (tf) => {
     const gold = await goldBars(tf, cache);
-    if (gold.length < 30) {
+    const minimumBars = tf === "MN1" ? 12 : 30;
+    if (gold.length < minimumBars) {
       const levelsEvents = assessFixedLevels(tf, gold);
       return [tf, {
         timeframe: tf, status: "недостаточно данных", source: "Biquote",
-        error: `${tf}: получено ${gold.length} закрытых свечей; для полного расчёта нужно 30`,
+        error: `${tf}: получено ${gold.length} закрытых свечей; для расчёта нужно ${minimumBars}`,
         price: gold.at(-1)?.close ?? null, goldBars: gold.length, silverBars: 0,
         barTime: gold.at(-1)?.time ?? null, candles: gold.slice(-120), levelsEvents,
       }];
