@@ -32,26 +32,7 @@ function getSessionStatus(displayZone){
 }
 function dominance(r){const a=r?.adx;if(!a||!Number.isFinite(Number(a.plusDI))||!Number.isFinite(Number(a.minusDI)))return "недостаточно данных";return a.plusDI>a.minusDI?"покупатели преобладают":a.minusDI>a.plusDI?"продавцы преобладают":"покупатели и продавцы сбалансированы"}
 const fmt=v=>v===null||v===undefined||v===""?"—":v;
-const DOJI_COLORS={MN1:"#c084fc",W1:"#60a5fa",D1:"#34d399",H4:"#fbbf24",H1:"#fb7185"};
-function DojiChart({tf,entry,feedStatus}){
- const candles=entry?.candles||[],lines=entry?.lines||[];
- if(candles.length<2)return <article className="report"><b>{tf}</b><span className="muted">Нет достаточной истории MT5.</span></article>;
- const width=900,height=260,left=12,right=18,top=14,bottom=14;
- const highs=candles.map(x=>Number(x.high)).filter(Number.isFinite),lows=candles.map(x=>Number(x.low)).filter(Number.isFinite);
- const max=Math.max(...highs),min=Math.min(...lows),span=Math.max(max-min,.001);
- const y=value=>top+((max-Number(value))/span)*(height-top-bottom),step=(width-left-right)/candles.length;
- const color=DOJI_COLORS[tf]||"#9fb4d0",fresh=feedStatus?.[tf]?.fresh;
- return <article className="doji-card">
-  <div className="doji-card-head"><div><b>{tf}</b><span className="muted small"> · {candles.length} закрытых свечей</span></div><div className="doji-meta"><b>{lines.length}</b><span className="muted small"> линий</span><span className={fresh?"live":"offline"}>{fresh?"DATA LIVE":"DATA STALE"}</span></div></div>
-  <div className="doji-chart-wrap"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Doji midpoint levels on ${tf}`} className="doji-chart">
-   {[0,1,2,3].map(i=>{const yy=top+(height-top-bottom)*i/3,price=max-span*i/3;return <g key={i}><line x1={left} x2={width-right} y1={yy} y2={yy} stroke="#253650" strokeDasharray="3 5"/><text x={width-right} y={Math.max(10,yy-4)} textAnchor="end" fill="#8fa2bf" fontSize="10">{price.toFixed(2)}</text></g>})}
-   {candles.map((bar,i)=>{const o=Number(bar.open),cl=Number(bar.close),hi=Number(bar.high),lo=Number(bar.low);if(![o,cl,hi,lo].every(Number.isFinite))return null;const x=left+(i+.5)*step,up=cl>=o,candleColor=up?"#2ecb91":"#e56b78",bodyY=Math.min(y(o),y(cl)),bodyH=Math.max(1.3,Math.abs(y(o)-y(cl)));return <g key={String(bar.time||i)}><line x1={x} x2={x} y1={y(hi)} y2={y(lo)} stroke={candleColor}/><rect x={x-Math.max(1.2,step*.27)} y={bodyY} width={Math.max(2.4,step*.54)} height={bodyH} fill={candleColor}/></g>})}
-   {lines.map((line,i)=>{const x1=left+(line.index+.5)*step,yy=y(line.price);return <g key={String(line.time||i)+":"+line.price}><line x1={x1} x2={width-right} y1={yy} y2={yy} stroke={color} strokeWidth="1.5"/><circle cx={x1} cy={yy} r="2.4" fill={color}/><text x={width-right-3} y={yy-4} textAnchor="end" fill={color} fontSize="10" stroke="#0b1425" strokeWidth="2.8" paintOrder="stroke">{Number(line.price).toFixed(2)}</text><title>{tf} · {line.time||"время не указано"} · середина тела {Number(line.price).toFixed(3)}</title></g>})}
-  </svg></div><div className="doji-legend"><span style={{color}}>━ {tf} · середина тела доджи</span><span className="muted small">Линии продолжаются вправо</span></div>
- </article>;
-}
-function Panel({title,children}){return <section className="panel"><h2>{title}</h2>{children}</section>}
-function Metric({label,value}){return <div className="metric"><span className="muted">{label}</span><b>{value}</b></div>}
+
 function nearestLiquidity(r){
  const p=Number(r?.price);if(!Number.isFinite(p))return null;
  const rows=[
