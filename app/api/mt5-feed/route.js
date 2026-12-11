@@ -2,6 +2,7 @@ import { saveFeed, getState, addEvent } from "@/lib/state";
 import { analyze } from "@/lib/analysis";
 import { sendTelegram } from "@/lib/telegram";
 import { assessFixedLevels } from "@/lib/fixed-levels";
+import { maybeSendSessionOutlook } from "@/lib/session-intelligence";
 export const runtime="nodejs";
 const allowed=["M1","M2","M3","M5","M15","M30","H1","H4","D1","W1","MN1"];
 
@@ -13,6 +14,8 @@ export async function POST(request){
   if(!p||!allowed.includes(tf)||!Array.isArray(p.gold)||!Array.isArray(p.silver))return Response.json({ok:false,error:"Expected supported timeframe and gold[]/silver[]"}, {status:422});
   if(p.gold.length>300||p.silver.length>300||p.gold.length<20||p.silver.length<20)return Response.json({ok:false,error:"Each symbol must contain 20–300 bars"},{status:422});
   const s=await saveFeed({...p,timeframe:tf}),r=analyze({...p,timeframe:tf},p);
+  // Session Outlook is sent once per session/day when a fresh MT5 packet arrives in the pre-open window.
+  await maybeSendSessionOutlook(s);
   const alerts=[];
   if(r.swings?.bos==="вверх"||r.swings?.bos==="вниз")alerts.push({type:"BOS_"+r.swings.bos.toUpperCase(),label:"Пробой структуры "+r.swings.bos});
   if(r.stochasticDivergence==="бычья")alerts.push({type:"STOCHASTIC_DIVERGENCE",label:"Stochastic: БЫЧЬЯ ДИВЕРГЕНЦИЯ → искать BUY после подтверждения"});
