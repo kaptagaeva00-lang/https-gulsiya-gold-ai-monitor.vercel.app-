@@ -35,37 +35,38 @@ export async function POST(request){
   if(!p||!allowed.includes(tf)||!Array.isArray(p.gold)||!Array.isArray(p.silver))return Response.json({ok:false,error:"Expected supported timeframe and gold[]/silver[]"}, {status:422});
   if(p.gold.length>300||p.silver.length>300||p.gold.length<20||p.silver.length<20)return Response.json({ok:false,error:"Each symbol must contain 20–300 bars"},{status:422});
 
-  const before=await getState(),previous=before.signalStates?.[tf]||{};
+  const before=await getState(),previous=before.signalStates?.[tf]||{},firstSnapshot=!before.signalStates?.[tf];
   const state=await saveFeed({...p,timeframe:tf});
   const report=analyze({...p,timeframe:tf},p),barTime=p.gold.at(-1)?.time??state.lastReceived;
   const nextState={...previous},candidates=[];
 
   const currentSmt=CONFIRMED_SMT.test(String(report.smt||""))?report.smt:null;
-  if(currentSmt&&currentSmt!==previous.smt){
+  if(!firstSnapshot&&currentSmt&&currentSmt!==previous.smt){
     if(previous.smt)candidates.push({type:"SMT_CANCEL",label:previous.smt+" — "+tf+" отменён, больше неактуален"});
     candidates.push({type:"SMT_APPEARED",label:currentSmt+" — "+tf});
-  }else if(!currentSmt&&previous.smt){
+  }else if(!firstSnapshot&&!currentSmt&&previous.smt){
     candidates.push({type:"SMT_CANCEL",label:previous.smt+" — "+tf+" отменён, больше неактуален"});
   }
   nextState.smt=currentSmt;
 
   const currentStoch=confirmedStoch(report.stochasticDivergence);
-  if(currentStoch&&currentStoch!==previous.stoch){
+  if(!firstSnapshot&&currentStoch&&currentStoch!==previous.stoch){
     if(previous.stoch)candidates.push({type:"STOCHASTIC_CANCEL",label:"Дивергенция Stochastic "+previous.stoch+" — "+tf+" отменена, больше неактуальна"});
     candidates.push({type:"STOCHASTIC_APPEARED",label:"Дивергенция Stochastic "+currentStoch+" — "+tf});
-  }else if(!currentStoch&&previous.stoch){
+  }else if(!firstSnapshot&&!currentStoch&&previous.stoch){
     candidates.push({type:"STOCHASTIC_CANCEL",label:"Дивергенция Stochastic "+previous.stoch+" — "+tf+" отменена, больше неактуальна"});
   }
   nextState.stoch=currentStoch;
 
   const bos=report.swings?.bos||null;
-  if(bos&&bos!==previous.bos)candidates.push({type:"STRUCTURE_CHANGE",label:"BOS "+(bos==="вверх"?"BUY":"SELL")+" — "+tf});
+  if(!firstSnapshot&&bos&&bos!==previous.bos)candidates.push({type:"STRUCTURE_CHANGE",label:"BOS "+(bos==="вверх"?"BUY":"SELL")+" — "+tf});
   nextState.bos=bos;
 
   const impulse=report.impulse||{},impulseKey=impulse.direction&&impulse.state?impulse.direction+":"+impulse.state:null;
-  if(impulse.direction&&impulse.state==="усиливается"&&impulseKey!==previous.impulse)candidates.push({type:"IMPULSE_STRENGTHENING",label:"Импульс "+impulse.direction+" усиливается — "+tf});
-  if(impulse.direction&&impulse.state==="ослабевает"&&previous.impulse?.endsWith(":усиливается"))candidates.push({type:"IMPULSE_WEAKENING",label:"Импульс "+impulse.direction+" ослабевает — "+tf});
+  if(!firstSnapshot&&impulse.direction&&impulse.state==="усиливается"&&impulseKey!==previous.impulse)candidates.push({type:"IMPULSE_STRENGTHENING",label:"Импульс "+impulse.direction+" усиливается — "+tf});
+  if(!firstSnapshot&&impulse.direction&&impulse.state==="ослабевает"&&previous.impulse?.endsWith(":усиливается"))candidates.push({type:"IMPULSE_WEAKENING",label:"Импульс "+impulse.direction+" ослабевает — "+tf});
   nextState.impulse=impulseKey;
+  if(firstSnapshot){await setSignalState(tf,nextState);return Response.json({ok:true,received:true,timeframe:tf,report,alerts:[],packetCount:state.packetCount,persistence:state.persistence||"memory_only"});}
 
   const confluences=levelConfluences();
   if(p.notify===true)for(const ev of assessFixedLevels(tf,p.gold)){
