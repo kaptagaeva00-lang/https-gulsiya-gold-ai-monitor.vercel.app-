@@ -149,7 +149,7 @@ export async function GET() {
   const newsPayload = newsResult.status === "fulfilled" ? newsResult.value : null;
   const calendarPayload = calendarResult.status === "fulfilled" ? calendarResult.value : null;
   const newsRows = Array.isArray(newsPayload) ? newsPayload : asArray(newsPayload?.items ?? newsPayload?.articles ?? newsPayload?.data);
-  const news = newsRows.filter((item) => /gold|bullion|precious metal|xau|federal reserve|fed |inflation|treasury yield|us dollar|dollar index|tariff|central bank|geopolit/i.test(`${item.title || ""} ${item.description || ""}`)).slice(0, 20);
+  const news = newsRows.filter((item) => /gold|bullion|precious metal|xau|federal reserve|fed |inflation|treasury yield|us dollar|dollar index|tariff|central bank|geopolit|золот|доллар|фрс|инфляц|доходност|ставк|федеральн|геополит|тариф/i.test(`${item.title || ""} ${item.description || ""}`)).slice(0, 20);
   const calendarRows = Array.isArray(calendarPayload) ? calendarPayload : asArray(calendarPayload?.items ?? calendarPayload?.events ?? calendarPayload?.data);
   const calendar = calendarRows.filter((event) => {
       const importance = String(event.importance ?? event.impact ?? "").toLowerCase();
