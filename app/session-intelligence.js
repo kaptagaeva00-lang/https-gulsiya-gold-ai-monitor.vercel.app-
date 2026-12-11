@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-const fmt=(v,d=2)=>Number.isFinite(Number(v))?Number(v).toFixed(d):"—";
+const fmt=(v,d=2)=>v===null||v===undefined||v===""?"—":Number.isFinite(Number(v))?Number(v).toFixed(d):"—";
 export default function SessionIntelligence(){
  const [data,setData]=useState(null),[error,setError]=useState("");
  useEffect(()=>{let alive=true;const load=async()=>{try{const r=await fetch("/api/session-outlook",{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();if(alive){setData(j);setError("");}}catch(e){if(alive)setError(e.message||"Не удалось загрузить обзор");}};load();const id=setInterval(load,30000);return()=>{alive=false;clearInterval(id)}},[]);
