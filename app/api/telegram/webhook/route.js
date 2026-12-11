@@ -51,7 +51,7 @@ function marketOverview(data){
 }
 function marketRegime(data){
  const reports=data?.reports||{},groups=[["SCALPING",["M1","M2","M3","M5"]],["INTRADAY",["M15","M30","H1"]],["SWING",["H4","D1","W1","MN1"]]];
- return "РЕЖИМ РЫНКА · EXNESS MT5\n"+groups.map(([name,tfs])=>name+"\n"+tfs.map(tf=>{const r=reports[tf];return tf+": "+(r?.marketMode||"нет данных")+" · ADX "+(r?.trendStrength||"—")+" · "+dominance(r)+" · ATR "+(r?.atrStrength||"—")+" · волатильность "+(r?.volatility||"—")+" · "+(r?.scalpGuidance||"—");}).join("\n")).join("\n\n");
+ return "РЕЖИМ РЫНКА · EXNESS MT5\n"+groups.map(([name,tfs])=>name+"\n"+tfs.map(tf=>{const r=reports[tf];return tf+": "+(r?.marketMode||"нет данных")+" · ADX "+(r?.trendStrength||"—")+" · "+dominance(r)+" · ATR "+(r?.atrStrength||"—")+" · волатильность "+(r?.volatility||"—")+" · импульс "+(r?.impulse?.direction?r.impulse.direction+" "+r.impulse.state:"нет нового");}).join("\n")).join("\n\n");
 }
 function liquidityText(data){
  const x=data?.liquidity||{},reports=data?.reports||{},tfs=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
