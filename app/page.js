@@ -6,7 +6,7 @@ import SessionIntelligence from "./session-intelligence";
 const TFS=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
 const TABS=[
  ["overview","Обзор"],["scalp","Режим рынка"],["structure","Структура"],["levels","Уровни"],
- ["crowd","Скопление ликвидности"],["doji","Doji Levels"],["fundamental","Фундаменталка"],["sessions","Сессии AI"],["events","События"]
+ ["crowd","Скопление ликвидности"],["doji","Doji Levels"],["fundamental","Фундаментальный анализ"],["sessions","Сессии AI"],["events","События"]
 ];
 const fmt=v=>v===null||v===undefined||v===""?"—":v;
 const DOJI_COLORS={MN1:"#c084fc",W1:"#60a5fa",D1:"#34d399",H4:"#fbbf24",H1:"#fb7185"};
