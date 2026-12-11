@@ -1,6 +1,5 @@
-import { setTelegramChatId, getState } from "@/lib/state";
+import { setTelegramChatId } from "@/lib/state";
 import { sendTelegram } from "@/lib/telegram";
-import { analyze } from "@/lib/analysis";
 import { FIXED_LEVELS } from "@/lib/fixed-levels";
 export const runtime="nodejs";
 
