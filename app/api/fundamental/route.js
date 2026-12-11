@@ -78,10 +78,10 @@ export async function GET() {
   const news = newsRaw.filter(a => NEWS_RELEVANT.test([a.title, a.description].join(" "))).slice(0, 30).map(newsView);
   const upcoming = events.filter(e => !e.published && toTime(e.time) >= now.getTime()).sort((a,b)=>toTime(a.time)-toTime(b.time));
   const published = events.filter(e => e.published).sort((a,b)=>toTime(b.time)-toTime(a.time));
-  const todayStart = new Date(now.toLocaleString("en-US", { timeZone: TZ }));
-  todayStart.setHours(0,0,0,0);
-  const todayEnd = new Date(todayStart.getTime()+24*3600*1000);
-  const todayEvents = events.filter(e => { const t=toTime(e.time); return t!==null && t>=todayStart.getTime()-6*3600*1000 && t<todayEnd.getTime()-6*3600*1000; });
+  const bishkekNow = new Date(now.getTime() + 6 * 3600 * 1000);
+  const todayStartUtc = Date.UTC(bishkekNow.getUTCFullYear(), bishkekNow.getUTCMonth(), bishkekNow.getUTCDate()) - 6 * 3600 * 1000;
+  const todayEndUtc = todayStartUtc + 24 * 3600 * 1000;
+  const todayEvents = events.filter(e => { const t=toTime(e.time); return t!==null && t>=todayStartUtc && t<todayEndUtc; });
   const next = upcoming[0] || null;
   const biasCounts = published.reduce((a,e)=>{ if(e.pressure==="BUY")a.buy++; if(e.pressure==="SELL")a.sell++; return a; },{buy:0,sell:0});
   const bias = biasCounts.buy>biasCounts.sell ? "Последние опубликованные макроданные дают предварительное преимущество BUY" : biasCounts.sell>biasCounts.buy ? "Последние опубликованные макроданные дают предварительное преимущество SELL" : "Однозначный фундаментальный уклон не подтверждён";
