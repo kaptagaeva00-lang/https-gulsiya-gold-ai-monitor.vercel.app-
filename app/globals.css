@@ -20,3 +20,17 @@ iframe{display:block;max-width:100%}
 .doji-chart-wrap{width:100%;overflow:hidden;border-radius:8px;background:#080f1d}
 .doji-chart{display:block;width:100%;height:auto;min-height:130px}
 .doji-legend{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:9px;font-size:12px}
+
+.session-panel{border-color:#35506f;background:linear-gradient(145deg,#111d31,#0d1728)}
+.session-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.session-heading h2{margin:13px 0 7px}
+.session-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 22px}
+.session-card{background:#0b1425;border:1px solid #2a3e5a;border-radius:13px;padding:15px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.session-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.session-card strong{font-size:28px;letter-spacing:.03em}
+.session-tag{font-size:10px;color:#a8d6c5;background:#18362f;border-radius:20px;padding:5px 8px}
+.session-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.session-metrics .metric b{font-size:18px}
+.session-scenarios{margin-top:12px}
+.session-macro{margin-top:14px}
+@media(max-width:700px){.session-grid{grid-template-columns:1fr}.session-metrics{grid-template-columns:1fr}.session-card strong{font-size:24px}}
