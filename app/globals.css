@@ -87,3 +87,29 @@ iframe{display:block;max-width:100%}
 .chart-wrap svg{display:block;width:100%;height:auto;min-height:180px;color:inherit}
 .chart-axis{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--muted,#888)}
 .fund-card{margin:10px 0}
+
+/* Compact all-in-one market intelligence layout */
+.header-price{display:block;font-size:25px;margin-top:9px;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;border:1px solid #344968;background:#182942;color:#c9d6e9;border-radius:20px;padding:5px 9px;font-size:10px;font-weight:800;white-space:nowrap}
+.pill.good{background:#15382f;border-color:#2f755a;color:#8ce4bd}
+.pill.warn{background:#3a2c18;border-color:#765d30;color:#f0c779}
+.pill.neutral{background:#182942}
+.tf-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:10px 0;font-size:11px;color:#9eafca}
+.tf-details b{color:#e1e9f5;font-weight:600}
+.tfcard .price{font-size:21px;margin:9px 0}
+.reportgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.report{background:#0b1425;border:1px solid #2a3b58;border-radius:12px;padding:15px;display:flex;flex-direction:column;gap:8px}
+.report p{margin:0;font-size:13px;line-height:1.55;color:#c3cfe2}
+.report>b{font-size:17px}
+.fund-kicker{font-size:10px;letter-spacing:.14em;color:#83a8d8;font-weight:800}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:650px}
+.settings-grid label{display:flex;flex-direction:column;gap:8px;font-size:13px;color:#aebdd4}
+.settings-grid select{background:#0b1425;color:#edf2ff;border:1px solid #344968;border-radius:9px;padding:11px;font:inherit}
+.notice{padding:15px;border:1px solid #64512c;background:#302719;border-radius:12px;color:#f5dba2;line-height:1.6}
+.fund-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 16px}
+.fund-nav-btn{min-height:52px;text-align:left;border:1px solid #2a3a55;background:#0b1425;color:#dce6f7;border-radius:12px;padding:10px 12px;font-size:13px;cursor:pointer}
+.fund-nav-btn.active{border-color:#58a58a;background:#16372f;color:#b6f0d5}
+.fund-card{margin:10px 0}
+.fund-card p{font-size:12px;color:#c3cfe2;line-height:1.45}
+.fund-card-bottom{display:flex;flex-wrap:wrap;gap:9px 16px;font-size:11px;color:#aab9d0}
+@media(max-width:650px){.settings-grid{grid-template-columns:1fr}.fund-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.reportgrid{grid-template-columns:1fr}.tf-details{font-size:10px}}
