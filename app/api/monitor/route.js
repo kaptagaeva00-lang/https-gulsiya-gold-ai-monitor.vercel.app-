@@ -21,7 +21,7 @@ export async function GET(){
     const report=analyze(p);
     reports[tf]={...report,feedAgeSeconds:ageSeconds,feedFresh:fresh};
     feedStatus[tf]={fresh,ageSeconds,staleAfter};
-    fixedLevelEvents.push(...assessFixedLevels(tf,closedBars(tf,s.latest||{})).map(event=>({...event,timeframe:tf})));
+    fixedLevelEvents.push(...assessFixedLevels(tf,Array.isArray(p?.gold)?p.gold:[]).map(event=>({...event,timeframe:tf})));
   }
   const freshTimeframes=Object.entries(feedStatus).filter(([,v])=>v.fresh).map(([tf])=>tf);
   const staleTimeframes=Object.entries(feedStatus).filter(([,v])=>!v.fresh).map(([tf])=>tf);
