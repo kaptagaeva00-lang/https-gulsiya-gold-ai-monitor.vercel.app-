@@ -26,15 +26,28 @@ async function answerCallback(id){
  if(!token||!id)return;
  await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({callback_query_id:id})}).catch(()=>{});
 }
-function marketOverview(s){
- const tfs=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
- const rows=tfs.map(tf=>{const p=s.latest?.[tf];if(!p)return tf+": нет данных";const r=analyze(p);return tf+": "+r.price+" · "+r.marketMode+" · "+r.trend+" · ADX "+(r.adx?.value??"—")+" · ATR "+(r.atr??"—")+(r.smt&&r.smt!=="нет подтверждённой SMT"&&r.smt!=="недостаточно синхронных данных"?" · "+r.smt:"");});
- return "МУЛЬТИТАЙМФРЕЙМ\n"+rows.join("\n")+"\n\nОценки BUY/SELL являются расчётным score, не статистической вероятностью.";
+async function getExnessData(){
+ const base=(process.env.NEXT_PUBLIC_MONITOR_URL||(process.env.VERCEL_URL?"https://"+process.env.VERCEL_URL:"https://gulsiya-gold-ai-monitor.vercel.app")).replace(/\/$/,"");
+ const response=await fetch(base+"/api/monitor",{cache:"no-store",signal:AbortSignal.timeout(12000)});
+ if(!response.ok)throw new Error("EXNESS monitor HTTP "+response.status);
+ return response.json();
 }
-function marketRegime(s){
- const tfs=["H4","H1","M15","M5","M1"];
- return "РЕЖИМ РЫНКА / СКАЛЬПИНГ\n"+tfs.map(tf=>{const p=s.latest?.[tf];if(!p)return tf+": нет данных";const r=analyze(p);return tf+": "+r.marketMode+"; "+r.scalpGuidance+"; sweep: "+(r.liquiditySweep?.label||"—");}).join("\n\n");
+function marketOverview(data){
+ const tfs=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"],reports=data?.reports||{};
+ const rows=tfs.map(tf=>{const r=reports[tf];if(!r||r.status!=="ok")return tf+": нет свежих данных";const a=r.adx||{};const dominance=Number(a.plusDI)>Number(a.minusDI)?"покупатели преобладают":Number(a.minusDI)>Number(a.plusDI)?"продавцы преобладают":a.direction||"нет перевеса";return tf+": "+r.price+" · "+r.marketMode+" · BUY "+(r.probability?.buy??"—")+"% / SELL "+(r.probability?.sell??"—")+"% · ADX "+(r.trendStrength||"—")+" · "+dominance+" · ATR "+(r.atrStrength||"—")+" · "+(r.trend||"—");});
+ return "МУЛЬТИТАЙМФРЕЙМ · EXNESS MT5\n"+rows.join("\n")+"\n\nBUY/SELL — расчётная оценка, не статистически подтверждённая вероятность.";
 }
+function marketRegime(data){
+ const reports=data?.reports||{},groups=[["SCALPING",["M1","M2","M3","M5"]],["INTRADAY",["M15","M30","H1"]],["SWING",["H4","D1","W1","MN1"]]];
+ return "РЕЖИМ РЫНКА · EXNESS MT5\n"+groups.map(([name,tfs])=>name+"\n"+tfs.map(tf=>{const r=reports[tf];return tf+": "+(r?.marketMode||"нет данных")+" · ADX "+(r?.trendStrength||"—")+" · "+(r?.adx?.direction||"—")+" · ATR "+(r?.atrStrength||"—")+" · волатильность "+(r?.volatility||"—")+" · "+(r?.scalpGuidance||"—");}).join("\n")).join("\n\n");
+}
+function liquidityText(data){
+ const x=data?.liquidity||{},reports=data?.reports||{},tfs=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
+ const refs=["PDH/PDL "+(x.PDH??"—")+"/"+(x.PDL??"—"),"PWH/PWL "+(x.PWH??"—")+"/"+(x.PWL??"—"),"PMH/PML "+(x.PMH??"—")+"/"+(x.PML??"—"),"Asia H/L "+(x.asia?.high??"—")+"/"+(x.asia?.low??"—"),"London H/L "+(x.london?.high??"—")+"/"+(x.london?.low??"—"),"New York H/L "+(x.newYork?.high??"—")+"/"+(x.newYork?.low??"—")];
+ const rows=tfs.map(tf=>{const r=reports[tf],p=x.pocByTf?.[tf];return tf+": BSL "+(r?.levels?.above?.slice(-2).join("/")||"—")+" · SSL "+(r?.levels?.below?.slice(-2).join("/")||"—")+" · EQH "+(r?.levels?.equalHighs?.map(v=>v.price).join("/")||"—")+" · EQL "+(r?.levels?.equalLows?.map(v=>v.price).join("/")||"—")+" · POC~ "+(p?.price??"—")+" · sweep "+(r?.liquiditySweep?.label||"не подтверждён");});
+ return "КАРТА ЛИКВИДНОСТИ · EXNESS MT5\n"+refs.join("\n")+"\n\n"+rows.join("\n")+"\n\nBSL/SSL, swing, EQH/EQL и IDM — технические зоны вероятной ликвидности. Реальные стопы других участников и стакан Exness не передаёт.";
+}
+
 function levelsText(){
  return "ФИКСИРОВАННЫЕ УРОВНИ XAUUSD\n"+Object.entries(FIXED_LEVELS).map(([tf,levels])=>tf+": "+levels.map(x=>x.toFixed(2)).join(", ")).join("\n")+"\n\nПриближение: $3. Касание фитилём и закрытие свечи — разные события.";
 }
@@ -47,10 +60,12 @@ export async function POST(request){
  if(chatId)await setTelegramChatId(chatId);
  if(callback){
   await answerCallback(callback.id);
-  const s=await getState(),key=String(callback.data||"");
+  const key=String(callback.data||"");
   let response=RESPONSES[key]||"Выбери раздел в меню.";
-  if(key==="overview")response=marketOverview(s);
-  if(key==="regime")response=marketRegime(s);
+  if(["overview","regime","crowd"].includes(key)){
+   try{const data=await getExnessData();if(key==="overview")response=marketOverview(data);else if(key==="regime")response=marketRegime(data);else response=liquidityText(data);}
+   catch(error){response="Не удалось получить свежие данные EXNESS MT5: "+(error.message||"ошибка источника")+". Попробуй позже.";}
+  }
   if(key==="levels")response=levelsText();
   try{await sendTelegram(response,MENU)}catch(e){console.error("Telegram callback response failed",e)}
   return Response.json({ok:true});
