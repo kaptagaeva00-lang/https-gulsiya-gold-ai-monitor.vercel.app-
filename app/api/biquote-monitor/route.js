@@ -136,10 +136,12 @@ export async function GET() {
       : { timeframe: tf, status: "недостаточно данных", source: "Biquote", error: String(result.reason?.message || result.reason) };
   });
 
+  const rangeFrom = new Date(Date.now() - 35 * 86400000).toISOString();
+  const rangeTo = new Date(Date.now() + 35 * 86400000).toISOString();
   const [quoteResult, newsResult, calendarResult] = await Promise.allSettled([
     getJson("/XAUUSD"),
-    getJson("/news/market?limit=20"),
-    getJson("/calendar/upcoming?importance=high&limit=50"),
+    getJson("/news/market?symbol=XAUUSD&language=ru&country=US&maxResults=30"),
+    getJson(`/calendar?from=${encodeURIComponent(rangeFrom)}&to=${encodeURIComponent(rangeTo)}&countries=US&importance=high&limit=500`),
   ]);
   const quote = quoteResult.status === "fulfilled" ? quoteResult.value : null;
   const latestPrice = Number(quote?.mid ?? quote?.bid);
@@ -151,9 +153,29 @@ export async function GET() {
   const calendarRows = Array.isArray(calendarPayload) ? calendarPayload : asArray(calendarPayload?.items ?? calendarPayload?.events ?? calendarPayload?.data);
   const calendar = calendarRows.filter((event) => {
       const importance = String(event.importance ?? event.impact ?? "").toLowerCase();
-      const isHigh = importance.includes("high") || importance.includes("3") || importance.includes("важ");
+      const isHigh = importance === "high" || importance.includes("3") || importance.includes("важ");
       return isHigh && (event.countryCode === "US" || event.currency === "USD");
-    }).slice(0, 50);
+    }).map((event) => {
+      const name = String(event.name || "").toLowerCase();
+      const actual = Number(event.actual), forecast = Number(event.forecast);
+      if (event.actual == null || event.forecast == null || !Number.isFinite(actual) || !Number.isFinite(forecast)) {
+        return { ...event, goldImpact: "Ожидается публикация", goldDirection: "pending" };
+      }
+      const delta = actual - forecast;
+      const jobs = /nonfarm|payroll|employment change|jobless claims/.test(name);
+      const unemployment = /unemployment rate/.test(name);
+      const wages = /average hourly earnings|hourly earnings|wage/.test(name);
+      const inflation = /cpi|consumer price|pce|inflation/.test(name);
+      const rates = /interest rate|fomc|fed funds|federal funds/.test(name);
+      const usdGrowth = /gdp|retail sales|ism|pmi|industrial production/.test(name);
+      let direction = "mixed";
+      if (jobs || unemployment || wages || inflation || rates || usdGrowth) {
+        const usdStrong = jobs ? delta > 0 : unemployment ? delta < 0 : delta > 0;
+        direction = delta === 0 ? "neutral" : usdStrong ? "pressure" : "support";
+      }
+      const goldImpact = direction === "support" ? "Благоприятно для золота" : direction === "pressure" ? "Создаёт давление на золото" : direction === "neutral" ? "Нейтрально для золота" : "Недостаточно данных для вывода";
+      return { ...event, goldImpact, goldDirection: direction };
+    }).slice(0, 500);
   const events = ready.flatMap((tf) => (reports[tf].levelsEvents || []).map((event) => ({ ...event, timeframe: tf }))).slice(0, 100);
   return Response.json({
     ok: ready.length > 0,
