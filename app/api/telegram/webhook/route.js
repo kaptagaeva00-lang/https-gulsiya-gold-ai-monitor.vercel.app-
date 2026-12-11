@@ -32,10 +32,22 @@ async function getExnessData(){
  if(!response.ok)throw new Error("EXNESS monitor HTTP "+response.status);
  return response.json();
 }
+function nearestLiquidityForTelegram(r){
+ const price=Number(r?.price);if(!Number.isFinite(price))return null;
+ const rows=[...(r?.levels?.above||[]).map(v=>({price:Number(v),side:"выше"})),...(r?.levels?.below||[]).map(v=>({price:Number(v),side:"ниже"})),...(r?.levels?.equalHighs||[]).map(v=>({price:Number(v.price),side:"выше"})),...(r?.levels?.equalLows||[]).map(v=>({price:Number(v.price),side:"ниже"}))].filter(x=>Number.isFinite(x.price)&&(x.side==="выше"?x.price>price:x.price<price));
+ return rows.sort((a,b)=>Math.abs(a.price-price)-Math.abs(b.price-price))[0]||null;
+}
 function marketOverview(data){
  const tfs=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"],reports=data?.reports||{};
- const rows=tfs.map(tf=>{const r=reports[tf];if(!r||r.status!=="ok")return tf+": нет свежих данных";const a=r.adx||{};const dominance=Number(a.plusDI)>Number(a.minusDI)?"покупатели преобладают":Number(a.minusDI)>Number(a.plusDI)?"продавцы преобладают":a.direction||"нет перевеса";return tf+": "+r.price+" · "+r.marketMode+" · BUY "+(r.probability?.buy??"—")+"% / SELL "+(r.probability?.sell??"—")+"% · ADX "+(r.trendStrength||"—")+" · "+dominance+" · ATR "+(r.atrStrength||"—")+" · "+(r.trend||"—");});
- return "МУЛЬТИТАЙМФРЕЙМ · EXNESS MT5\n"+rows.join("\n")+"\n\nBUY/SELL — расчётная оценка, не статистически подтверждённая вероятность.";
+ const rows=tfs.map(tf=>{
+  const r=reports[tf];if(!r||r.status!=="ok")return tf+": нет свежих данных";
+  const liq=nearestLiquidityForTelegram(r),smt=/^SMT (BUY|SELL)$/.test(String(r.smt||""))?r.smt:null;
+  const stoch=r.stochasticDivergence==="бычья"?"Stochastic BUY":r.stochasticDivergence==="медвежья"?"Stochastic SELL":null;
+  const parts=[tf+": "+r.price+" · "+(r.marketMode||"режим не определён"),"BUY "+(r.probability?.buy??"—")+"% / SELL "+(r.probability?.sell??"—")+"%",r.trend||"структура не определена","структура "+(r.structure||r.swings?.label||"—"),"импульс "+(r.impulse?.direction?r.impulse.direction+" "+r.impulse.state:"нет нового"),"волатильность "+(r.volatility||"—"),"ближайшая ликвидность "+(liq?liq.price+" "+liq.side:"—")];
+  if(smt)parts.push(smt);if(stoch)parts.push(stoch);
+  return parts.join(" · ");
+ });
+ return "МУЛЬТИТАЙМФРЕЙМ · EXNESS MT5\n"+rows.join("\n")+"\n\nBUY/SELL — расчётная оценка по доступным данным.";
 }
 function marketRegime(data){
  const reports=data?.reports||{},groups=[["SCALPING",["M1","M2","M3","M5"]],["INTRADAY",["M15","M30","H1"]],["SWING",["H4","D1","W1","MN1"]]];
