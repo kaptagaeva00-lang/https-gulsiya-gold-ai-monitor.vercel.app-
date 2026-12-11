@@ -20,3 +20,11 @@ iframe{display:block;max-width:100%}
 .doji-chart-wrap{width:100%;overflow:hidden;border-radius:8px;background:#080f1d}
 .doji-chart{display:block;width:100%;height:auto;min-height:130px}
 .doji-legend{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:9px;font-size:12px}
+
+.settings-inline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.settings-inline label{display:flex;align-items:center;gap:6px;color:#9eafc9;font-size:12px}
+.settings-inline select{background:#0b1425;color:#edf2ff;border:1px solid #30415d;border-radius:8px;padding:8px;max-width:150px}
+details{margin-top:8px;border-top:1px solid #263650;padding-top:8px}
+details summary{cursor:pointer;color:#9fcaff;font-size:12px}
+.report span{line-height:1.45}
+@media(max-width:600px){.settings-inline{width:100%}.settings-inline label{flex:1}.settings-inline select{min-width:0;max-width:100%;width:100%}}
