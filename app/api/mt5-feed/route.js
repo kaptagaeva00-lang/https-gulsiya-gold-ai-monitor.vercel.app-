@@ -21,7 +21,7 @@ function levelAlert(ev,confluences){
   }else if(String(ev.type).includes("CLOSE_ABOVE")){
     label=ev.sourceTf+" закрылся выше HTF-уровня "+ev.price+" · BUY-сценарий. Ищем вход после удержания/ретеста.";
   }else{
-    label=ev.sourceTf+" закрылся ниже HTF-уровня "+ev.price+" · SELL-сценарий; обратное закрытие отменит BUY-сценарий.";
+    label=ev.sourceTf+" закрылся ниже HTF-уровня "+ev.price+" · BUY-сценарий отменён. SELL рассматривается после подтверждения.";
   }
   if(shared.length>1)label+=" Совпадение уровней "+shared.join(" / ")+": вероятность чистой отработки отдельного уровня ниже.";
   return label;
