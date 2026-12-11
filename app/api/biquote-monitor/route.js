@@ -94,6 +94,22 @@ async function silverBars(tf, cache) {
   return ["M2","M3","W1","MN1"].includes(tf) ? aggregate(bars, tf) : bars;
 }
 
+function macroRelevant(name){
+  return /nonfarm payroll|non-farm payroll|payrolls|consumer price|\bCPI\b|core CPI|personal consumption expenditure|\bPCE\b|FOMC|federal funds rate|interest rate decision|fed chair|powell|unemployment rate|average hourly earnings|retail sales|ISM manufacturing|ISM services|JOLTS|initial jobless claims/i.test(String(name||""));
+}
+function dojiSnapshot(reports){
+  const result={};
+  for(const tf of ["MN1","W1","D1","H4","H1"]){
+    const bars=asArray(reports?.[tf]?.candles).filter(b=>b&&Number.isFinite(+b.open)&&Number.isFinite(+b.close)&&Number.isFinite(+b.high)&&Number.isFinite(+b.low));
+    result[tf]=bars.filter(b=>{const span=+b.high- +b.low;return span>0&&Math.abs(+b.close- +b.open)/span<=.10;}).slice(-30).map(b=>({time:b.time,price:Number(((+b.open+ +b.close)/2).toFixed(3)),open:+b.open,close:+b.close}));
+  }
+  return result;
+}
+function referenceSnapshot(reports,openBar){
+  const d=asArray(reports?.D1?.candles),w=asArray(reports?.W1?.candles),pd=d.at(-1),pw=w.at(-1),dailyOpen=openBar?.open??null;
+  return {PDL:pd?.low??null,PDH:pd?.high??null,PDClose:pd?.close??null,PWL:pw?.low??null,PWH:pw?.high??null,PWClose:pw?.close??null,dailyOpen:dailyOpen==null?null:Number(dailyOpen),dailyGap:dailyOpen!=null&&pd?.close!=null?Number((dailyOpen-pd.close).toFixed(3)):null,dailyGapState:dailyOpen==null||pd?.close==null?"недостаточно данных":dailyOpen>pd.close?"гэп вверх":dailyOpen<pd.close?"гэп вниз":"без гэпа"};
+}
+
 export async function GET() {
   const started = Date.now();
   const cache = new Map();
@@ -138,23 +154,32 @@ export async function GET() {
 
   const rangeFrom = new Date(Date.now() - 35 * 86400000).toISOString();
   const rangeTo = new Date(Date.now() + 35 * 86400000).toISOString();
-  const [quoteResult, newsResult, calendarResult] = await Promise.allSettled([
+  const [quoteResult, newsResult, calendarResult, dailyBarsResult] = await Promise.allSettled([
     getJson("/XAUUSD"),
     getJson("/news/market?symbol=XAUUSD&language=ru&country=US&maxResults=30"),
     getJson(`/calendar?from=${encodeURIComponent(rangeFrom)}&to=${encodeURIComponent(rangeTo)}&countries=US&importance=high&limit=500`),
+    getJson("/XAUUSD/ohlc?interval=1d&limit=3"),
   ]);
   const quote = quoteResult.status === "fulfilled" ? quoteResult.value : null;
   const latestPrice = Number(quote?.mid ?? quote?.bid);
   const ready = TFS.filter((tf) => reports[tf]?.status === "ok");
   const newsPayload = newsResult.status === "fulfilled" ? newsResult.value : null;
   const calendarPayload = calendarResult.status === "fulfilled" ? calendarResult.value : null;
+  const dailyBarsPayload = dailyBarsResult.status === "fulfilled" ? dailyBarsResult.value : null;
+  const dailyOpenBar = asArray(dailyBarsPayload?.bars).map(normalizeBar).find(b=>b?.isOpen) || null;
   const newsRows = Array.isArray(newsPayload) ? newsPayload : asArray(newsPayload?.items ?? newsPayload?.articles ?? newsPayload?.data);
-  const news = newsRows.filter((item) => /gold|bullion|precious metal|xau|federal reserve|fed |inflation|treasury yield|us dollar|dollar index|tariff|central bank|geopolit|золот|доллар|фрс|инфляц|доходност|ставк|федеральн|геополит|тариф/i.test(`${item.title || ""} ${item.description || ""}`)).slice(0, 20);
+  const newsCutoff = Date.now() - 7 * 86400000;
+  const news = newsRows.filter((item) => {
+    const text = String(item.title || "") + " " + String(item.description || "");
+    const date = epoch(item.publishedAt ?? item.published_at ?? item.time ?? item.date);
+    const relevant = /gold|bullion|precious metal|xau|federal reserve|fed |inflation|treasury yield|us dollar|dollar index|tariff|central bank|geopolit|золот|доллар|фрс|инфляц|доходност|ставк|федеральн|геополит|тариф/i.test(text);
+    return relevant && date != null && date >= newsCutoff;
+  }).sort((a,b)=>(epoch(b.publishedAt ?? b.published_at ?? b.time ?? b.date)||0)-(epoch(a.publishedAt ?? a.published_at ?? a.time ?? a.date)||0)).slice(0,20);
   const calendarRows = Array.isArray(calendarPayload) ? calendarPayload : asArray(calendarPayload?.items ?? calendarPayload?.events ?? calendarPayload?.data);
   const calendar = calendarRows.filter((event) => {
       const importance = String(event.importance ?? event.impact ?? "").toLowerCase();
       const isHigh = importance === "high" || importance.includes("3") || importance.includes("важ");
-      return isHigh && (event.countryCode === "US" || event.currency === "USD");
+      return isHigh && (event.countryCode === "US" || event.currency === "USD") && macroRelevant(event.name);
     }).map((event) => {
       const name = String(event.name || "").toLowerCase();
       const actual = Number(event.actual), forecast = Number(event.forecast);
@@ -197,6 +222,9 @@ export async function GET() {
     events,
     levels: FIXED_LEVELS,
     confluences: levelConfluences(),
+    dojiLevels: dojiSnapshot(reports),
+    referenceLevels: referenceSnapshot(reports, dailyOpenBar),
+    sourceHealth: { provider: "Biquote", quote: quoteResult.status === "fulfilled" ? "ok" : "unavailable", candles: ready.length + "/11", calendar: calendarResult.status === "fulfilled" ? "ok" : "unavailable", news: newsResult.status === "fulfilled" ? "ok" : "unavailable", lastQuoteTime: quote?.timestamp ?? null },
     errors: settled.filter((x) => x.status === "rejected").map((x) => String(x.reason?.message || x.reason)),
     quoteError: quoteResult.status === "rejected" ? String(quoteResult.reason?.message || quoteResult.reason) : null,
     timezone: "Asia/Bishkek",
