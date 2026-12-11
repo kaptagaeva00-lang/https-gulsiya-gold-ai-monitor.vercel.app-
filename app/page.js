@@ -52,15 +52,15 @@ function BQEvent({event,mode}){
   {soon&&<span className="warn"><b>Публикация в ближайшие 10 минут</b></span>}
  </div>;
 }
-\n
+ 
 function StrategyCard({tf,r,kind}){
  const ok=r?.status==="ok"&&r?.feedFresh!==false;
  if(!ok)return <div className="report"><b>{tf}</b><span className="muted">Нет свежих закрытых свечей MT5. Вероятности и сценарии не рассчитываются.</span></div>;
  const zones=Array.isArray(r.zones)?r.zones:[];
  const resistance=zones.find(z=>z.type==="сопротивление");
  const support=zones.find(z=>z.type==="поддержка");
- const buyStop=Number.isFinite(Number(r.swings?.hl))?r.swings.hl:support?.low;
- const sellStop=Number.isFinite(Number(r.swings?.hh))?r.swings.hh:resistance?.high;
+ const buyStop=r.swings?.hl != null && Number.isFinite(Number(r.swings.hl))?r.swings.hl:support?.low;
+ const sellStop=r.swings?.hh != null && Number.isFinite(Number(r.swings.hh))?r.swings.hh:resistance?.high;
  const fmtPrice=v=>Number.isFinite(Number(v))?Number(v).toFixed(2):"нет уровня";
  const buyEntry=resistance?("Закрытие свечи выше "+fmtPrice(resistance.high)+" и ретест сверху с удержанием."):"Ждать подтверждённый BOS вверх и ретест ближайшего сопротивления.";
  const sellEntry=support?("Закрытие свечи ниже "+fmtPrice(support.low)+" и ретест снизу с удержанием."):"Ждать подтверждённый BOS вниз и ретест ближайшей поддержки.";
@@ -93,7 +93,8 @@ function FrameCard({tf,r}){return <article className="tfcard">
  </article>}
 export default function Home(){
  const [data,setData]=useState(null),[error,setError]=useState(""),[tab,setTab]=useState("overview"),[fundamental,setFundamental]=useState(null),[analysisMode,setAnalysisMode]=useState("scalp");
- useEffect(()=>{let alive=true;const load=async()=>{try{const res=await fetch("/api/monitor",{cache:"no-store"});if(!res.ok)throw new Error("HTTP "+res.status);const j=await res.json();if(alive){setData(j);setError("");}}catch(e){if(alive)setError(e.message||"Ошибка соединения");}};load();const id=setInterval(load,5000);return()=>{alive=false;clearInterval(id)}},[]);\n useEffect(()=>{let alive=true;const load=async()=>{try{const res=await fetch("/api/fundamental",{cache:"no-store"});const j=await res.json();if(alive)setFundamental(j);}catch(e){if(alive)setFundamental({ok:false,status:"error",errors:["Не удалось получить данные BiQuote."]});}};load();const id=setInterval(load,60000);return()=>{alive=false;clearInterval(id)}},[]);
+ useEffect(()=>{let alive=true;const load=async()=>{try{const res=await fetch("/api/monitor",{cache:"no-store"});if(!res.ok)throw new Error("HTTP "+res.status);const j=await res.json();if(alive){setData(j);setError("");}}catch(e){if(alive)setError(e.message||"Ошибка соединения");}};load();const id=setInterval(load,5000);return()=>{alive=false;clearInterval(id)}},[]);
+ useEffect(()=>{let alive=true;const load=async()=>{try{const res=await fetch("/api/fundamental",{cache:"no-store"});const j=await res.json();if(alive)setFundamental(j);}catch(e){if(alive)setFundamental({ok:false,status:"error",errors:["Не удалось получить данные BiQuote."]});}};load();const id=setInterval(load,60000);return()=>{alive=false;clearInterval(id)}},[]);
  const reports=data?.reports||{};
  const ready=TFS.filter(tf=>reports[tf]?.status==="ok");
  const events=data?.events||[];
