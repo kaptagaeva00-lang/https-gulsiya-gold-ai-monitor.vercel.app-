@@ -68,7 +68,7 @@ function FrameCard({tf,r,data,tz}){
  const dominance=r?.adx?.direction||"нет данных";
  return <article className="tfcard"><div className="tfhead"><b>{tf}</b><span className={ok?"live":"offline"}>{ok?"DATA":"WAIT"}</span></div>
  {ok?<><strong className="price">{fmt(r.price)}</strong><div className="split"><b className="green">BUY {fmt(r.probability?.buy)}%</b><b className="red">SELL {fmt(r.probability?.sell)}%</b></div>
- <p><b>Направление:</b> {tfDirection(r)} · <b>Режим:</b> {r.marketMode||"—"}</p><p><b>Структура:</b> {r.structure||r.trend||"не определена"} · HH/HL {fmt(r?.swings?.hh)} / {fmt(r?.swings?.hl)} · LH/LL {fmt(r?.swings?.lh)} / {fmt(r?.swings?.ll)}</p>
+ <p><b>Направление:</b> {tfDirection(r)} · <b>Режим:</b> {r.marketMode||"—"}</p><p><b>Структура:</b> {r.structure||r.trend||"не определена"} · {r?.swings?.highSequence||"HH/LH"} {fmt(r?.swings?.hh)} / пред. {fmt(r?.swings?.previousHH)} · {r?.swings?.lowSequence||"HL/LL"} {fmt(r?.swings?.hl)} / пред. {fmt(r?.swings?.previousHL)}</p>
  <p className="small muted">Покупатели / продавцы: {dominance} · сила движения: {r.trendStrength||"—"}</p>
  <p className="small muted">ATR: {r.atrStrength||"—"} · волатильность: {r.volatility||"—"} · {r.volatilityChange||"—"}</p><p className="small muted">Рабочий диапазон: {fmt(r?.range?.low)} — {fmt(r?.range?.high)}</p>
  <p className="small muted">Импульс: {r.impulse?.direction?r.impulse.direction+" · "+r.impulse.state:r.marketMode==="Импульс"?"импульс":"нет нового импульса"}</p>
