@@ -68,7 +68,7 @@ export async function POST(request){
   nextState.impulse=impulseKey;
 
   const confluences=levelConfluences();
-  for(const ev of assessFixedLevels(tf,p.gold)){
+  if(p.notify===true)for(const ev of assessFixedLevels(tf,p.gold)){
     if(ev.type==="APPROACH"&&!HTF.includes(tf))continue;
     if(ev.type!=="APPROACH"&&ev.sourceTf!==tf)continue;
     if(ev.type!=="APPROACH"&&!String(ev.type).startsWith("WICK_")&&!String(ev.type).startsWith("BODY_CROSS"))continue;
