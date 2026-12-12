@@ -8,6 +8,7 @@ const TABS=[["overview","Общий обзор"],["regime","Режим рынк�
 
 const ZONES=[["Алматы / Астана · UTC+5","Asia/Almaty"],["Актау / Атырау · UTC+5","Asia/Aqtau"],["Бишкек · UTC+6","Asia/Bishkek"],["Ташкент · UTC+5","Asia/Tashkent"],["Дубай · UTC+4","Asia/Dubai"],["Стамбул","Europe/Istanbul"],["Лондон","Europe/London"],["Берлин","Europe/Berlin"],["Нью-Йорк","America/New_York"],["Чикаго","America/Chicago"],["Токио","Asia/Tokyo"],["Сингапур","Asia/Singapore"],["Сидней","Australia/Sydney"],["UTC","UTC"]];
 const EN_TABS={overview:"Overview",regime:"Market regime",analysis:"Analysis",structure:"Structure",levels:"Strong HTF levels",liquidity:"Liquidity",additional:"Additional levels",fundamental:"Fundamental analysis",sessions:"Sessions / Kill Zones",events:"Events / Telegram",settings:"Settings"};
+function Panel({title,children}){return <section className="panel"><h2>{title}</h2>{children}</section>;}
 function tzOffset(tz,date=new Date()){return new Intl.DateTimeFormat("en-US",{timeZone:tz,timeZoneName:"shortOffset"}).formatToParts(date).find(x=>x.type==="timeZoneName")?.value?.replace("GMT","UTC")||"UTC"}
 function zoneLabel(tz){return (ZONES.find(x=>x[1]===tz)?.[0]||tz)+" · "+tzOffset(tz)}
 function localMinutes(zone,date=new Date()){
