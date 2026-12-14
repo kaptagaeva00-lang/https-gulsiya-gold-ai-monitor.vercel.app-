@@ -22,7 +22,7 @@ async function getJson(path) {
   return JSON.parse(body);
 }
 function macroRelevant(name) {
-  const label=String(name||"");if(/CPI.*(index|NSA index)|index.*CPI/i.test(label))return false;return /non.?farm payroll|payrolls|employment change|consumer price|\\bCPI\\b|core CPI|PCE|FOMC|federal funds rate|interest rate decision|unemployment rate|average hourly earnings|retail sales|ISM|JOLTS|initial jobless claims/i.test(label);
+  const label=String(name||"");if(/CPI.*(index|NSA index)|index.*CPI/i.test(label))return false;return /non.?farm payroll|payrolls|employment change|consumer price|(^|[^A-Za-z])CPI([^A-Za-z]|$)|core CPI|PCE|FOMC|federal funds rate|interest rate decision|unemployment rate|average hourly earnings|retail sales|ISM|JOLTS|initial jobless claims/i.test(label);
 }
 function correction(raw) {
   const time=epoch(raw.time??raw.date??raw.timestamp??raw.releaseDate);
