@@ -136,9 +136,9 @@ function FrameCard({tf,r,data,tz,lang="ru"}){
  </article>,lang);
 }
 export default function Home(){
- const [data,setData]=useState(null),[fundamental,setFundamental]=useState(null),[error,setError]=useState(""),[tab,setTab]=useState("overview"),[tz,setTz]=useState("Asia/Bishkek"),[lang,setLang]=useState("ru"),[country,setCountry]=useState("KG"),;
+ const [data,setData]=useState(null),[fundamental,setFundamental]=useState(null),[error,setError]=useState(""),[tab,setTab]=useState("overview"),[tz,setTz]=useState("Asia/Bishkek"),[lang,setLang]=useState("ru"),[country,setCountry]=useState("KG");
  useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem("gulsiya-monitor-preferences")||"null");if(saved){const found=COUNTRIES.find(x=>x.id===saved.country||x.name===saved.country||countryName(x.id,"ru")===saved.country);const selectedZone=saved.tz||found?.tz||"Asia/Bishkek";setLang(saved.lang||"ru");setTz(selectedZone);setCountry(found?.id||COUNTRIES.find(x=>x.tz===selectedZone)?.id||"KG");}}catch{}},[]);
- const savePreferences=(nextLang,nextCountry,nextTz)=>{setLang(nextLang);setCountry(nextCountry);setTz(nextTz);localStorage.setItem("gulsiya-monitor-preferences",JSON.stringify({lang:nextLang,country:nextCountry,tz:nextTz}));setSetup(false);};
+ const savePreferences=(nextLang,nextCountry,nextTz)=>{setLang(nextLang);setCountry(nextCountry);setTz(nextTz);localStorage.setItem("gulsiya-monitor-preferences",JSON.stringify({lang:nextLang,country:nextCountry,tz:nextTz}));};
  useEffect(()=>{let alive=true;const load=async()=>{try{const res=await fetch("/api/monitor",{cache:"no-store"});if(!res.ok)throw new Error("HTTP "+res.status);const j=await res.json();if(alive){setData(j);setError("");}}catch(e){if(alive)setError(e.message||"Ошибка соединения");}};load();const id=setInterval(load,5000);return()=>{alive=false;clearInterval(id)}},[]);
  useEffect(()=>{let alive=true;const load=async()=>{try{const res=await fetch("/api/fundamental?lang="+lang,{cache:"no-store"});const j=await res.json();if(alive)setFundamental(j)}catch(e){if(alive)setFundamental({ok:false,events:[],news:[],error:e.message||"Biquote unavailable"})}};load();const id=setInterval(load,300000);return()=>{alive=false;clearInterval(id)}},[lang]);
  const reports=data?.reports||{};
