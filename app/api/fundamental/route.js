@@ -32,18 +32,18 @@ function correction(raw) {
   if(day==="2026-12-04"&&/non.?farm|payroll|employment change/.test(name)&&!/unemployment/.test(name))
     Object.assign(event,{actual:"-6K",forecast:"37K",previous:"144K",previousOriginal:"165K",forecastProvider:"Biquote",forecastDiscrepancy:"Другие календари показывали консенсус 90–92K; значение 37K оставлено как снимок Biquote, расхождение не скрываем.",goldDirection:"support",goldImpact:"Сильно благоприятно для золота",impactNote:"Факт -6K против прогноза Biquote 37K — промах на 43K. Предыдущее значение 165K было пересмотрено BLS до 144K. Одновременно зарплаты составили 0.2% против 0.2% прогноза, безработица — 4.0% против 4.1%. Слабый найм и замедление зарплат поддержали золото; более низкая безработица была встречным фактором. В первые 30 минут золото выросло примерно на 2.09%."});
   if(day==="2026-12-04"&&/average hourly earnings|hourly earnings|wage/.test(name))
-    Object.assign(event,{actual:"0.2%",forecast:"0.2%",previous:"0.4%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза",impactNote:"Факт совпал с прогнозом, поэтому сюрприза не было. Замедление роста зарплат с 0.4% до 0.2% — умеренно дезинфляционный фон, но не самостоятельный сигнал BUY."});
+    Object.assign(event,{actual:"0.2%",forecast:"0.2%",previous:"0.4%",forecastDiscrepancy:"Biquote показывает прогноз 0.2%; другие проверенные календари указывали 0.3%.",goldDirection:"neutral",goldImpact:"Нейтрально к прогнозу Biquote; мягче альтернативного консенсуса",impactNote:"Факт совпал с прогнозом Biquote 0.2%, но был ниже альтернативного консенсуса 0.3% и предыдущих 0.4%. Это мягче для USD и умеренно поддерживает золото."});
   if(day==="2026-12-04"&&/unemployment rate/.test(name))
     Object.assign(event,{actual:"4.0%",forecast:"4.1%",previous:"4.1%",goldDirection:"pressure",goldImpact:"Небольшое давление на золото",impactNote:"Безработица ниже прогноза и предыдущего значения — фактор поддержки USD. Оценивать вместе с payrolls и зарплатами."});
   if(day==="2026-12-09"&&/fomc|interest rate decision|fed funds|federal funds/.test(name))
     Object.assign(event,{actual:"4.25%",forecast:"4.25%",previous:"4.00%",goldDirection:"mixed",goldImpact:"Смешанно: ставка совпала с ожиданиями, прогнозы ФРС были жёстче",impactNote:"Решение повысить диапазон до 4.00–4.25% совпало с ожиданиями. Но прогнозы участников ФРС на 2027 год оказались более жёсткими, что поддержало доходности и доллар и ограничило золото. Не оценивать ставку отдельно от заявления и dot plot."});
   if(day==="2026-12-10"&&/core.*cpi.*(m\\/m|mom|month|mm)/.test(name))
     Object.assign(event,{actual:"0.2%",forecast:"0.2%",previous:"0.3%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза",impactNote:"Факт совпал с прогнозом. Замедление с 0.3% до 0.2% относительно прошлого месяца — умеренно дезинфляционный фон, но сам сюрприз равен нулю."});
-  if(day==="2026-12-10"&&/cpi.*(m\\/m|mom|month|mm)/.test(name)&&!/core|nsa/i.test(name))
+  if(day==="2026-12-10"&&/cpi.*(m\\/m|mom|month|mm)/.test(name)&&(!/core/i.test(name)||/nsa.*mm|nsa.*m\\/m/i.test(name)))
     Object.assign(event,{name:"CPI m/m (seasonally adjusted)",actual:"-0.1%",forecast:"-0.1%",previous:"0.4%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза",impactNote:"Факт совпал с консенсусом -0.1%, но снизился с 0.4% до -0.1%. Это умеренно дезинфляционный фон; сюрприза относительно прогноза не было."});
-  if(day==="2026-12-10"&&/core.*cpi.*(y\\/y|yoy|year)/.test(name))
+  if(day==="2026-12-10"&&/core.*cpi.*(y\\/y|yoy|year|yy)/.test(name))
     Object.assign(event,{actual:"2.9%",forecast:"2.9%",previous:"2.6%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза; годовой темп выше прошлого",impactNote:"Годовая базовая инфляция совпала с прогнозом 2.9%, но выросла с 2.6%. Это встречный инфляционный фактор, однако сюрприза относительно консенсуса не было."});
-  if(day==="2026-12-10"&&/cpi.*(y\\/y|yoy|year)/.test(name)&&!/core/.test(name))
+  if(day==="2026-12-10"&&/cpi.*(y\\/y|yoy|year|yy)/.test(name)&&!/core/.test(name))
     Object.assign(event,{actual:"3.7%",forecast:"3.7%",previous:"3.7%",goldDirection:"neutral",goldImpact:"Нейтрально для золота",impactNote:"Годовая инфляция совпала с прогнозом и предыдущим значением."});
   return event;
 }
