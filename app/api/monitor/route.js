@@ -5,7 +5,7 @@ export const dynamic="force-dynamic";
 const TF_SECONDS={M1:60,M2:120,M3:180,M5:300,M15:900,M30:1800,H1:3600,H4:14400,D1:86400,W1:604800,MN1:2592000};
 const TFS=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
 function toMs(v){if(typeof v==="number")return v<1e11?v*1000:v;if(typeof v==="string"&&/^\d+$/.test(v)){const n=Number(v);return n<1e11?n*1000:n}const n=Date.parse(v);return Number.isFinite(n)?n:null}
-function closedBars(tf,latest){const bars=Array.isArray(latest?.[tf]?.gold)?latest[tf].gold:[];return bars.some(b=>Object.prototype.hasOwnProperty.call(b||{},"isOpen"))?bars.filter(b=>b?.isOpen!==true):bars}
+function closedBars(tf,latest){const bars=Array.isArray(latest?.[tf]?.gold)?latest[tf].gold:[];return bars.some(b=>Object.prototype.hasOwnProperty.call(b||{},"isOpen"))?bars.filter(b=>b?.isOpen===false):bars}
 
 function sessionRange(bars,tz,startMinute,endMinute){
   const parts=v=>Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(v)).map(x=>[x.type,x.value]));
