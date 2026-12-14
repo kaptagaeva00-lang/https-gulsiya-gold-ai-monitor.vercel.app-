@@ -40,6 +40,16 @@ function buildLiquiditySnapshot(latest){
   const make=(tz,start,end)=>{const range=sessionRange(m5,tz,start,end);return {...range,highEvent:sessionLevelEvent(m5,range,"high"),lowEvent:sessionLevelEvent(m5,range,"low")};};
   return {PDH:d?.high??null,PDL:d?.low??null,PDClose:d?.close??null,PWH:w?.high??null,PWL:w?.low??null,PWClose:w?.close??null,PMH:m?.high??null,PML:m?.low??null,PMClose:m?.close??null,dailyOpen:rawD.at(-1)?.open??null,asia:make("Asia/Tokyo",540,1080),london:make("Europe/London",480,1020),newYork:make("America/New_York",480,1020)};
 }
+function dailyBias(reports,liquidity,priceValue){
+  const d1=reports?.D1,h4=reports?.H4,price=Number(priceValue??reports?.M1?.price),open=Number(liquidity?.dailyOpen);
+  if(d1?.status!=="ok"||h4?.status!=="ok"||!Number.isFinite(price)||!Number.isFinite(open))return {direction:"WAIT",label:"Daily Bias не определён",reason:"Недостаточно подтверждённых D1/H4 данных или Daily Open"};
+  const bull=d1.trend==="бычья"&&h4.trend==="бычья",bear=d1.trend==="медвежья"&&h4.trend==="медвежья";
+  if(bull&&price>open)return {direction:"BUY",label:"Приоритет BUY",reason:"D1 и H4 бычьи · цена выше Daily Open"};
+  if(bear&&price<open)return {direction:"SELL",label:"Приоритет SELL",reason:"D1 и H4 медвежьи · цена ниже Daily Open"};
+  if(bull)return {direction:"WAIT",label:"BUY-контекст · ожидание",reason:"D1 и H4 бычьи, но цена пока не закрепилась выше Daily Open"};
+  if(bear)return {direction:"WAIT",label:"SELL-контекст · ожидание",reason:"D1 и H4 медвежьи, но цена пока не закрепилась ниже Daily Open"};
+  return {direction:"WAIT",label:"Daily Bias смешанный",reason:"D1 и H4 не подтверждают одно направление"};
+}
 export async function GET(){
   const s=await getState(),now=Date.now();
   const reports={},feedStatus={},fixedLevelEvents=[];
@@ -55,6 +65,7 @@ export async function GET(){
   }
   const freshTimeframes=Object.entries(feedStatus).filter(([,v])=>v.fresh).map(([tf])=>tf);
   const staleTimeframes=Object.entries(feedStatus).filter(([,v])=>!v.fresh).map(([tf])=>tf);
+  const liquidity=buildLiquiditySnapshot(s.latest||{}),dailyBiasResult=dailyBias(reports,liquidity,reports.M1?.price);
   return Response.json({
     ok:freshTimeframes.length>0,
     packetCount:s.packetCount||0,
@@ -67,7 +78,8 @@ export async function GET(){
     fixedLevels: FIXED_LEVELS,
     fixedLevelConfluences: levelConfluences(),
     fixedLevelEvents,
-    liquidity: buildLiquiditySnapshot(s.latest||{}),
+    liquidity,
+    dailyBias:dailyBiasResult,
     events:(s.events||[]).filter(e=>!String(e.type||"").startsWith("LEVEL_")||/^LEVEL_(APPROACH|WICK_TOUCH|BODY_CROSS)/.test(String(e.type||""))).slice(0,30),
     persistence:s.persistence||"checking",
     persistenceWarning:s.persistence==="memory_only"?"Сохранение истории недоступно: хранилище временно приостановлено. Текущий поток MT5 принимается, но состояние может сбрасываться.":null,
