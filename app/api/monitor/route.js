@@ -18,6 +18,23 @@ function sessionRange(bars,tz,startMinute,endMinute){
   const active=nowMinute>=startMinute&&nowMinute<endMinute,complete=nowMinute>=endMinute;
   return {high:current?.high??null,low:current?.low??null,count:current?.count??0,sessionDate:current?.sessionDate??(started?today:null),lastBarTime:current?.lastBarTime??null,active,complete,state:!started?"Ещё не началась":!current?"Ожидаем первые закрытые свечи":complete?"Диапазон сформирован":"Диапазон формируется",previous};
 }
+function sessionLevelEvent(bars,range,side){
+  const ref=range?.lastBarTime?range:range?.previous;
+  if(!ref)return {status:"Уровень ещё не сформирован",type:"NONE"};
+  const level=side==="high"?Number(ref.high):Number(ref.low),later=bars.filter(b=>toMs(b.time)>ref.lastBarTime).sort((a,b)=>toMs(a.time)-toMs(b.time));
+  if(!later.length)return {status:"Не тронут",type:"NONE",level,sessionDate:ref.sessionDate};
+  let previousClose=Number(ref.lastClose),run=0,lastEvent=null;
+  for(const bar of later){
+    const high=Number(bar.high),low=Number(bar.low),close=Number(bar.close);
+    if(side==="high"&&high>level&&close<level){lastEvent={status:"Снято фитилём сверху · возврат внутрь",type:"SWEEP_BSL",time:bar.time,level};run=0;}
+    else if(side==="low"&&low<level&&close>level){lastEvent={status:"Снято фитилём снизу · возврат внутрь",type:"SWEEP_SSL",time:bar.time,level};run=0;}
+    else if(side==="high"&&close>level){run=previousClose>level?run+1:1;lastEvent={status:run>=2?"Закрепление выше · "+run+" закрытия M5":"Пробито закрытием M5 выше",type:run>=2?"ACCEPTED_ABOVE":"BODY_BREAK_ABOVE",time:bar.time,level};}
+    else if(side==="low"&&close<level){run=previousClose<level?run+1:1;lastEvent={status:run>=2?"Закрепление ниже · "+run+" закрытия M5":"Пробито закрытием M5 ниже",type:run>=2?"ACCEPTED_BELOW":"BODY_BREAK_BELOW",time:bar.time,level};}
+    else if((side==="high"&&close<=level)||(side==="low"&&close>=level))run=0;
+    previousClose=close;
+  }
+  return lastEvent||{status:"Не тронут",type:"NONE",level,sessionDate:ref.sessionDate};
+}
 function buildLiquiditySnapshot(latest){
   const d=closedBars("D1",latest).at(-1),w=closedBars("W1",latest).at(-1),m=closedBars("MN1",latest).at(-1),m5=closedBars("M5",latest).slice(-500),rawD=Array.isArray(latest?.D1?.gold)?latest.D1.gold:[];
   const make=(tz,start,end)=>{const range=sessionRange(m5,tz,start,end);return {...range,highEvent:sessionLevelEvent(m5,range,"high"),lowEvent:sessionLevelEvent(m5,range,"low")};};
