@@ -42,7 +42,7 @@ function buildLiquiditySnapshot(latest){
 }
 function dailyBias(reports,liquidity,priceValue){
   const d1=reports?.D1,h4=reports?.H4,price=Number(priceValue??reports?.M1?.price),open=Number(liquidity?.dailyOpen);
-  if(d1?.status!=="ok"||h4?.status!=="ok"||!Number.isFinite(price)||!Number.isFinite(open))return {direction:"WAIT",label:"Daily Bias не определён",reason:"Недостаточно подтверждённых D1/H4 данных или Daily Open"};
+  if(d1?.status!=="ok"||h4?.status!=="ok"||d1?.feedFresh===false||h4?.feedFresh===false||!Number.isFinite(price)||!Number.isFinite(open))return {direction:"WAIT",label:"Daily Bias не определён",reason:"Недостаточно подтверждённых D1/H4 данных или Daily Open"};
   const bull=d1.trend==="бычья"&&h4.trend==="бычья",bear=d1.trend==="медвежья"&&h4.trend==="медвежья";
   if(bull&&price>open)return {direction:"BUY",label:"Приоритет BUY",reason:"D1 и H4 бычьи · цена выше Daily Open"};
   if(bear&&price<open)return {direction:"SELL",label:"Приоритет SELL",reason:"D1 и H4 медвежьи · цена ниже Daily Open"};
@@ -65,7 +65,7 @@ export async function GET(){
   }
   const freshTimeframes=Object.entries(feedStatus).filter(([,v])=>v.fresh).map(([tf])=>tf);
   const staleTimeframes=Object.entries(feedStatus).filter(([,v])=>!v.fresh).map(([tf])=>tf);
-  const liquidity=buildLiquiditySnapshot(s.latest||{}),dailyBiasResult=dailyBias(reports,liquidity,reports.M1?.price),scenario=buildTradeScenario(reports);
+  const liquidity=buildLiquiditySnapshot(s.latest||{}),freshReports=Object.fromEntries(Object.entries(reports).map(([tf,r])=>[tf,{...r,feedFresh:feedStatus[tf]?.fresh===true}])),dailyBiasResult=dailyBias(freshReports,liquidity,reports.M1?.price),scenario=buildTradeScenario(freshReports);
   return Response.json({
     ok:freshTimeframes.length>0,
     packetCount:s.packetCount||0,
