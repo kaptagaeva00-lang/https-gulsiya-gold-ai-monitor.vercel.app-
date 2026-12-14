@@ -22,7 +22,7 @@ async function getJson(path) {
   return JSON.parse(body);
 }
 function macroRelevant(name) {
-  return /non.?farm payroll|payrolls|employment change|consumer price|\\bCPI\\b|core CPI|PCE|FOMC|federal funds rate|interest rate decision|unemployment rate|average hourly earnings|retail sales|ISM|JOLTS|initial jobless claims/i.test(String(name||""));
+  const label=String(name||"");if(/CPI.*(index|NSA index)|index.*CPI/i.test(label))return false;return /non.?farm payroll|payrolls|employment change|consumer price|\\bCPI\\b|core CPI|PCE|FOMC|federal funds rate|interest rate decision|unemployment rate|average hourly earnings|retail sales|ISM|JOLTS|initial jobless claims/i.test(label);
 }
 function correction(raw) {
   const time=epoch(raw.time??raw.date??raw.timestamp??raw.releaseDate);
@@ -30,19 +30,19 @@ function correction(raw) {
   const name=String(raw.name||"").toLowerCase();
   const event={...raw};
   if(day==="2026-12-04"&&/non.?farm|payroll|employment change/.test(name)&&!/unemployment/.test(name))
-    Object.assign(event,{actual:"-6K",forecast:"37K",previous:"165K",previousRevised:"144K",goldDirection:"support",goldImpact:"Благоприятно для золота",impactNote:"Занятость оказалась на 43K ниже прогноза. Предыдущее значение 165K позднее пересмотрено до 144K. В первые 30 минут после публикации золото выросло примерно на 2.09%."});
+    Object.assign(event,{actual:"-6K",forecast:"37K",previous:"144K",previousOriginal:"165K",forecastProvider:"Biquote",forecastDiscrepancy:"Другие календари показывали консенсус 90–92K; значение 37K оставлено как снимок Biquote, расхождение не скрываем.",goldDirection:"support",goldImpact:"Сильно благоприятно для золота",impactNote:"Факт -6K против прогноза Biquote 37K — промах на 43K. Предыдущее значение 165K было пересмотрено BLS до 144K. Одновременно зарплаты составили 0.2% против 0.2% прогноза, безработица — 4.0% против 4.1%. Слабый найм и замедление зарплат поддержали золото; более низкая безработица была встречным фактором. В первые 30 минут золото выросло примерно на 2.09%."});
   if(day==="2026-12-04"&&/average hourly earnings|hourly earnings|wage/.test(name))
-    Object.assign(event,{actual:"0.2%",forecast:"0.2%",previous:"0.4%",goldDirection:"support",goldImpact:"Нейтрально к прогнозу; замедление роста зарплат поддерживает золото",impactNote:"Факт совпал с прогнозом; рост зарплат замедлился с 0.4% до 0.2%, что снижает инфляционное давление."});
+    Object.assign(event,{actual:"0.2%",forecast:"0.2%",previous:"0.4%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза",impactNote:"Факт совпал с прогнозом, поэтому сюрприза не было. Замедление роста зарплат с 0.4% до 0.2% — умеренно дезинфляционный фон, но не самостоятельный сигнал BUY."});
   if(day==="2026-12-04"&&/unemployment rate/.test(name))
     Object.assign(event,{actual:"4.0%",forecast:"4.1%",previous:"4.1%",goldDirection:"pressure",goldImpact:"Небольшое давление на золото",impactNote:"Безработица ниже прогноза и предыдущего значения — фактор поддержки USD. Оценивать вместе с payrolls и зарплатами."});
   if(day==="2026-12-09"&&/fomc|interest rate decision|fed funds|federal funds/.test(name))
-    Object.assign(event,{actual:"4.25%",forecast:"4.25%",previous:"4.00%",goldDirection:"neutral",goldImpact:"Нейтрально к прогнозу; повышение ставки относительно прошлого значения создаёт давление",impactNote:"ФРС повысила верхнюю границу с 4.00% до 4.25%, как и ожидал рынок. Решение совпало с прогнозом; дальнейшее влияние зависит от тона заявления и прогноза ставок."});
+    Object.assign(event,{actual:"4.25%",forecast:"4.25%",previous:"4.00%",goldDirection:"mixed",goldImpact:"Смешанно: ставка совпала с ожиданиями, прогнозы ФРС были жёстче",impactNote:"Решение повысить диапазон до 4.00–4.25% совпало с ожиданиями. Но прогнозы участников ФРС на 2027 год оказались более жёсткими, что поддержало доходности и доллар и ограничило золото. Не оценивать ставку отдельно от заявления и dot plot."});
   if(day==="2026-12-10"&&/core.*cpi.*(m\\/m|mom|month|mm)/.test(name))
-    Object.assign(event,{actual:"0.2%",forecast:"0.2%",previous:"0.3%",goldDirection:"support",goldImpact:"Умеренно благоприятно для золота",impactNote:"Факт совпал с прогнозом, но замедлился относительно предыдущих 0.3% — небольшой дезинфляционный фактор."});
-  if(day==="2026-12-10"&&/cpi.*(m\\/m|mom|month|mm)/.test(name)&&!/core/.test(name))
-    Object.assign(event,{name:"CPI m/m (seasonally adjusted)",actual:"-0.1%",forecast:"-0.1%",previous:"0.4%",goldDirection:"support",goldImpact:"Благоприятно для золота относительно прошлого значения",impactNote:"Факт совпал с консенсусом -0.1%, но снизился с 0.4% до -0.1%. Это дезинфляционный фактор. Значение BLS -0.1% относится к сезонно скорректированному CPI m/m, а не к NSA."});
+    Object.assign(event,{actual:"0.2%",forecast:"0.2%",previous:"0.3%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза",impactNote:"Факт совпал с прогнозом. Замедление с 0.3% до 0.2% относительно прошлого месяца — умеренно дезинфляционный фон, но сам сюрприз равен нулю."});
+  if(day==="2026-12-10"&&/cpi.*(m\\/m|mom|month|mm)/.test(name)&&!/core|nsa/i.test(name))
+    Object.assign(event,{name:"CPI m/m (seasonally adjusted)",actual:"-0.1%",forecast:"-0.1%",previous:"0.4%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза",impactNote:"Факт совпал с консенсусом -0.1%, но снизился с 0.4% до -0.1%. Это умеренно дезинфляционный фон; сюрприза относительно прогноза не было."});
   if(day==="2026-12-10"&&/core.*cpi.*(y\\/y|yoy|year)/.test(name))
-    Object.assign(event,{actual:"2.9%",forecast:"2.9%",previous:"2.6%",goldDirection:"pressure",goldImpact:"Смешанно: факт по прогнозу, но выше прошлого значения",impactNote:"Базовая годовая инфляция совпала с прогнозом 2.9%, но выросла с 2.6% — это ограничивает ожидания быстрого смягчения ФРС."});
+    Object.assign(event,{actual:"2.9%",forecast:"2.9%",previous:"2.6%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза; годовой темп выше прошлого",impactNote:"Годовая базовая инфляция совпала с прогнозом 2.9%, но выросла с 2.6%. Это встречный инфляционный фактор, однако сюрприза относительно консенсуса не было."});
   if(day==="2026-12-10"&&/cpi.*(y\\/y|yoy|year)/.test(name)&&!/core/.test(name))
     Object.assign(event,{actual:"3.7%",forecast:"3.7%",previous:"3.7%",goldDirection:"neutral",goldImpact:"Нейтрально для золота",impactNote:"Годовая инфляция совпала с прогнозом и предыдущим значением."});
   return event;
@@ -68,11 +68,12 @@ function assess(event) {
   const direction=!Number.isFinite(forecast)||delta===0?"neutral":(unemployment?delta<0:delta>0)?"pressure":"support";
   return {...e,goldDirection:direction,goldImpact:direction==="support"?"Факт мягче прогноза — поддержка золота":direction==="pressure"?"Факт сильнее прогноза — давление на золото":"Факт совпал с прогнозом — нейтрально",impactNote:"Сравнивать факт с прогнозом; предыдущее значение показывает направление изменения, но само по себе не является сюрпризом для рынка."};
 }
-export async function GET() {
+export async function GET(request) {
+  const language=new URL(request.url).searchParams.get("lang")==="en"?"en":"ru";
   const now=Date.now(),from=new Date(now-35*86400000).toISOString(),to=new Date(now+35*86400000).toISOString();
   const [calendarResult,newsResult]=await Promise.allSettled([
     getJson(`/calendar?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&countries=US&importance=high&limit=500`),
-    getJson("/news/market?symbol=XAUUSD&language=ru&country=US&maxResults=30")
+    getJson("/news/market?symbol=XAUUSD&language="+language+"&country=US&maxResults=30")
   ]);
   const calendarPayload=calendarResult.status==="fulfilled"?calendarResult.value:null;
   const newsPayload=newsResult.status==="fulfilled"?newsResult.value:null;
@@ -89,7 +90,7 @@ export async function GET() {
     const time=epoch(x.publishedAt??x.published_at??x.time??x.date);
     return time!=null&&time>=newsCutoff&&/gold|bullion|precious metal|xau|federal reserve|fed |inflation|treasury yield|us dollar|dollar index|золот|доллар|фрс|инфляц|ставк/i.test(title);
   }).sort((a,b)=>(epoch(b.publishedAt??b.published_at??b.time??b.date)||0)-(epoch(a.publishedAt??a.published_at??a.time??a.date)||0)).slice(0,20);
-  const support=events.filter(x=>x.goldDirection==="support").length,pressure=events.filter(x=>x.goldDirection==="pressure").length;
+  const history=events.filter(x=>x.actual!=null&&epoch(x.time??x.date??x.timestamp)>=now-30*86400000);const support=history.filter(x=>x.goldDirection==="support").length,pressure=history.filter(x=>x.goldDirection==="pressure").length;
   const bias=support>pressure?"Умеренная фундаментальная поддержка золота":pressure>support?"Фундаментальное давление на золото":"Смешанный фундаментальный фон";
   const latest=[...events].filter(x=>x.actual!=null).sort((a,b)=>(epoch(b.time??b.date??b.timestamp)||0)-(epoch(a.time??a.date??a.timestamp)||0))[0]||null;
   const upcoming=events.filter(x=>epoch(x.time??x.date??x.timestamp)>now&&x.actual==null);
