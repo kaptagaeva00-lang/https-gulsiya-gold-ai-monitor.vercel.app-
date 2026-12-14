@@ -19,7 +19,7 @@ function sessionRange(bars,tz,startMinute,endMinute){
   return {high:current?.high??null,low:current?.low??null,count:current?.count??0,sessionDate:current?.sessionDate??(started?today:null),lastBarTime:current?.lastBarTime??null,active,complete,state:!started?"Ещё не началась":!current?"Ожидаем первые закрытые свечи":complete?"Диапазон сформирован":"Диапазон формируется",previous};
 }
 function sessionLevelEvent(bars,range,side){
-  const ref=range?.lastBarTime?range:range?.previous;
+  const ref=range?.complete&&range?.lastBarTime?range:range?.previous;
   if(!ref)return {status:"Уровень ещё не сформирован",type:"NONE"};
   const level=side==="high"?Number(ref.high):Number(ref.low),later=bars.filter(b=>toMs(b.time)>ref.lastBarTime).sort((a,b)=>toMs(a.time)-toMs(b.time));
   if(!later.length)return {status:"Не тронут",type:"NONE",level,sessionDate:ref.sessionDate};
@@ -38,7 +38,7 @@ function sessionLevelEvent(bars,range,side){
 function buildLiquiditySnapshot(latest){
   const d=closedBars("D1",latest).at(-1),w=closedBars("W1",latest).at(-1),m=closedBars("MN1",latest).at(-1),m5=closedBars("M5",latest).slice(-500),rawD=Array.isArray(latest?.D1?.gold)?latest.D1.gold:[];
   const make=(tz,start,end)=>{const range=sessionRange(m5,tz,start,end);return {...range,highEvent:sessionLevelEvent(m5,range,"high"),lowEvent:sessionLevelEvent(m5,range,"low")};};
-  return {PDH:d?.high??null,PDL:d?.low??null,PDClose:d?.close??null,PWH:w?.high??null,PWL:w?.low??null,PWClose:w?.close??null,PMH:m?.high??null,PML:m?.low??null,PMClose:m?.close??null,dailyOpen:rawD.at(-1)?.open??null,asia:make("Asia/Tokyo",540,1080),london:make("Europe/London",480,1020),newYork:make("America/New_York",480,1020)};
+  return {PDH:d?.high??null,PDL:d?.low??null,PDClose:d?.close??null,PWH:w?.high??null,PWL:w?.low??null,PWClose:w?.close??null,PWTime:w?.time??null,PMH:m?.high??null,PML:m?.low??null,PMClose:m?.close??null,dailyOpen:rawD.at(-1)?.open??null,asia:make("Asia/Tokyo",540,1080),london:make("Europe/London",480,1020),newYork:make("America/New_York",480,1020)};
 }
 function dailyBias(reports,liquidity,priceValue){
   const d1=reports?.D1,h4=reports?.H4,price=Number(priceValue??reports?.M1?.price),open=Number(liquidity?.dailyOpen);
