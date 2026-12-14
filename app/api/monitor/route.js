@@ -5,10 +5,24 @@ export const dynamic="force-dynamic";
 const TF_SECONDS={M1:60,M2:120,M3:180,M5:300,M15:900,M30:1800,H1:3600,H4:14400,D1:86400,W1:604800,MN1:2592000};
 const TFS=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
 function toMs(v){if(typeof v==="number")return v<1e11?v*1000:v;if(typeof v==="string"&&/^\d+$/.test(v)){const n=Number(v);return n<1e11?n*1000:n}const n=Date.parse(v);return Number.isFinite(n)?n:null}
-function closedBars(tf,latest){const bars=Array.isArray(latest?.[tf]?.gold)?latest[tf].gold:[];return bars.some(b=>b?.isOpen===true)?bars.filter(b=>!b.isOpen):bars.slice(0,-1)}
+function closedBars(tf,latest){const bars=Array.isArray(latest?.[tf]?.gold)?latest[tf].gold:[];return bars.some(b=>Object.prototype.hasOwnProperty.call(b||{},"isOpen"))?bars.filter(b=>b?.isOpen!==true):bars}
 
-function sessionRange(bars,tz,startMinute,endMinute){if(!bars.length)return {high:null,low:null,count:0,state:"Нет истории"};const parts=v=>Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(v)).map(x=>[x.type,x.value])),groups=new Map();for(const b of bars){const t=toMs(b.time);if(!t)continue;const p=parts(t),m=Number(p.hour)*60+Number(p.minute);if(m<startMinute||m>=endMinute)continue;const key=p.year+"-"+p.month+"-"+p.day,rows=groups.get(key)||[];rows.push(b);groups.set(key,rows)}const selected=[...groups.entries()].sort((a,b)=>b[0].localeCompare(a[0]))[0];if(!selected)return {high:null,low:null,count:0,state:"Сессия ещё не сформировала диапазон"};const [sessionDate,rows]=selected;return {high:Number(Math.max(...rows.map(b=>Number(b.high))).toFixed(3)),low:Number(Math.min(...rows.map(b=>Number(b.low))).toFixed(3)),count:rows.length,sessionDate,state:rows.length>=3?"Диапазон сформирован":"Недостаточно закрытых свечей"}}
-function buildLiquiditySnapshot(latest){const d=closedBars("D1",latest).at(-1),w=closedBars("W1",latest).at(-1),m=closedBars("MN1",latest).at(-1),m5=closedBars("M5",latest).slice(-300);const rawD=Array.isArray(latest?.D1?.gold)?latest.D1.gold:[];return {PDH:d?.high??null,PDL:d?.low??null,PWH:w?.high??null,PWL:w?.low??null,PMH:m?.high??null,PML:m?.low??null,dailyOpen:rawD.at(-1)?.open??null,asia:sessionRange(m5,"Asia/Tokyo",540,1080),london:sessionRange(m5,"Europe/London",420,960),newYork:sessionRange(m5,"America/New_York",480,1020)}}
+function sessionRange(bars,tz,startMinute,endMinute){
+  const parts=v=>Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(v)).map(x=>[x.type,x.value]));
+  const nowParts=parts(Date.now()),today=nowParts.year+"-"+nowParts.month+"-"+nowParts.day,nowMinute=Number(nowParts.hour)*60+Number(nowParts.minute),groups=new Map();
+  for(const b of bars){const time=toMs(b.time);if(!time)continue;const p=parts(time),minute=Number(p.hour)*60+Number(p.minute);if(minute<startMinute||minute>=endMinute)continue;const key=p.year+"-"+p.month+"-"+p.day,rows=groups.get(key)||[];rows.push({...b,__time:time});groups.set(key,rows);}
+  const build=(date,rows)=>rows?.length?{high:Number(Math.max(...rows.map(x=>Number(x.high))).toFixed(3)),low:Number(Math.min(...rows.map(x=>Number(x.low))).toFixed(3)),count:rows.length,sessionDate:date,lastBarTime:rows.at(-1).__time,lastClose:Number(rows.at(-1).close)}:null;
+  const started=nowMinute>=startMinute,current=started?build(today,groups.get(today)):null;
+  const previousEntry=[...groups.entries()].filter(([date])=>date<today).sort((a,b)=>b[0].localeCompare(a[0]))[0];
+  const previous=previousEntry?build(previousEntry[0],previousEntry[1]):null;
+  const active=nowMinute>=startMinute&&nowMinute<endMinute,complete=nowMinute>=endMinute;
+  return {high:current?.high??null,low:current?.low??null,count:current?.count??0,sessionDate:current?.sessionDate??(started?today:null),lastBarTime:current?.lastBarTime??null,active,complete,state:!started?"Ещё не началась":!current?"Ожидаем первые закрытые свечи":complete?"Диапазон сформирован":"Диапазон формируется",previous};
+}
+function buildLiquiditySnapshot(latest){
+  const d=closedBars("D1",latest).at(-1),w=closedBars("W1",latest).at(-1),m=closedBars("MN1",latest).at(-1),m5=closedBars("M5",latest).slice(-500),rawD=Array.isArray(latest?.D1?.gold)?latest.D1.gold:[];
+  const make=(tz,start,end)=>{const range=sessionRange(m5,tz,start,end);return {...range,highEvent:sessionLevelEvent(m5,range,"high"),lowEvent:sessionLevelEvent(m5,range,"low")};};
+  return {PDH:d?.high??null,PDL:d?.low??null,PDClose:d?.close??null,PWH:w?.high??null,PWL:w?.low??null,PWClose:w?.close??null,PMH:m?.high??null,PML:m?.low??null,PMClose:m?.close??null,dailyOpen:rawD.at(-1)?.open??null,asia:make("Asia/Tokyo",540,1080),london:make("Europe/London",480,1020),newYork:make("America/New_York",480,1020)};
+}
 export async function GET(){
   const s=await getState(),now=Date.now();
   const reports={},feedStatus={},fixedLevelEvents=[];
