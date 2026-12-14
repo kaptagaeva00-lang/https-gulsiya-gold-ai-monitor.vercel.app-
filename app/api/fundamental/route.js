@@ -37,13 +37,13 @@ function correction(raw) {
     Object.assign(event,{actual:"4.0%",forecast:"4.1%",previous:"4.1%",goldDirection:"pressure",goldImpact:"Небольшое давление на золото",impactNote:"Безработица ниже прогноза и предыдущего значения — фактор поддержки USD. Оценивать вместе с payrolls и зарплатами."});
   if(day==="2026-12-09"&&/fomc|interest rate decision|fed funds|federal funds/.test(name))
     Object.assign(event,{actual:"4.25%",forecast:"4.25%",previous:"4.00%",goldDirection:"mixed",goldImpact:"Смешанно: ставка совпала с ожиданиями, прогнозы ФРС были жёстче",impactNote:"Решение повысить диапазон до 4.00–4.25% совпало с ожиданиями. Но прогнозы участников ФРС на 2027 год оказались более жёсткими, что поддержало доходности и доллар и ограничило золото. Не оценивать ставку отдельно от заявления и dot plot."});
-  if(day==="2026-12-10"&&/core.*cpi.*(m\\/m|mom|month|mm)/.test(name))
+  if(day==="2026-12-10"&&/core.*cpi.*(mom|month|mm)/.test(name))
     Object.assign(event,{actual:"0.2%",forecast:"0.2%",previous:"0.3%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза",impactNote:"Факт совпал с прогнозом. Замедление с 0.3% до 0.2% относительно прошлого месяца — умеренно дезинфляционный фон, но сам сюрприз равен нулю."});
-  if(day==="2026-12-10"&&/cpi.*(m\\/m|mom|month|mm)/.test(name)&&(!/core/i.test(name)||/nsa.*mm|nsa.*m.m/i.test(name)))
+  if(day==="2026-12-10"&&/cpi.*(mom|month|mm)/.test(name)&&(!/core/i.test(name)||/nsa.*mm|nsa.*m.m/i.test(name)))
     Object.assign(event,{name:"CPI m/m (seasonally adjusted)",actual:"-0.1%",forecast:"-0.1%",previous:"0.4%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза",impactNote:"Факт совпал с консенсусом -0.1%, но снизился с 0.4% до -0.1%. Это умеренно дезинфляционный фон; сюрприза относительно прогноза не было."});
-  if(day==="2026-12-10"&&/core.*cpi.*(y\\/y|yoy|year|yy)/.test(name))
+  if(day==="2026-12-10"&&/core.*cpi.*(yoy|year|yy)/.test(name))
     Object.assign(event,{actual:"2.9%",forecast:"2.9%",previous:"2.6%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза; годовой темп выше прошлого",impactNote:"Годовая базовая инфляция совпала с прогнозом 2.9%, но выросла с 2.6%. Это встречный инфляционный фактор, однако сюрприза относительно консенсуса не было."});
-  if(day==="2026-12-10"&&/cpi.*(y\\/y|yoy|year|yy)/.test(name)&&!/core/.test(name))
+  if(day==="2026-12-10"&&/cpi.*(yoy|year|yy)/.test(name)&&!/core/.test(name))
     Object.assign(event,{actual:"3.7%",forecast:"3.7%",previous:"3.7%",goldDirection:"neutral",goldImpact:"Нейтрально для золота",impactNote:"Годовая инфляция совпала с прогнозом и предыдущим значением."});
   return event;
 }
