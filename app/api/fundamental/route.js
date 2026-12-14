@@ -45,6 +45,9 @@ function correction(raw) {
     Object.assign(event,{actual:"2.9%",forecast:"2.9%",previous:"2.6%",goldDirection:"neutral",goldImpact:"Нейтрально относительно прогноза; годовой темп выше прошлого",impactNote:"Годовая базовая инфляция совпала с прогнозом 2.9%, но выросла с 2.6%. Это встречный инфляционный фактор, однако сюрприза относительно консенсуса не было."});
   if(day==="2026-12-10"&&/cpi.*(yoy|year|yy)/.test(name)&&!/core/.test(name))
     Object.assign(event,{actual:"3.7%",forecast:"3.7%",previous:"3.7%",goldDirection:"neutral",goldImpact:"Нейтрально для золота",impactNote:"Годовая инфляция совпала с прогнозом и предыдущим значением."});
+  if(day==="2026-12-10"&&/(consumer price index n.?s.?a|cpi.*n.?s.?a|cpi.*nsa)/.test(name)){
+    Object.assign(event,{name:"CPI NSA m/m (unadjusted index)",actual:"336.04",forecast:"335.95",previous:"337.51",goldDirection:"neutral",goldImpact:"Не оцениваем как процент инфляции",impactNote:"NSA означает без сезонной корректировки. Значение 336.04 — уровень индекса цен, а не инфляция -0.1% или 336.04%. Прогноз 335.95, предыдущее 337.51. Не сравнивать с сезонно скорректированным CPI m/m и не использовать как самостоятельный сигнал золота."});
+  }
   return event;
 }
 function directionFromForecast(name, forecast, previous) {
