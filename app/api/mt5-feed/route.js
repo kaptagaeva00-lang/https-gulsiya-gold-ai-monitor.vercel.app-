@@ -1,5 +1,5 @@
 import { saveFeed, getState, addEvent, setSignalState } from "@/lib/state";
-import { analyze } from "@/lib/analysis";
+import { analyze, buildTradeScenario } from "@/lib/analysis";
 import { sendTelegram } from "@/lib/telegram";
 import { assessFixedLevels, levelConfluences } from "@/lib/fixed-levels";
 
@@ -68,6 +68,15 @@ export async function POST(request){
   nextState.impulse=impulseKey;
   if(firstSnapshot){await setSignalState(tf,nextState);return Response.json({ok:true,received:true,timeframe:tf,report,alerts:[],packetCount:state.packetCount,persistence:state.persistence||"memory_only"});}
 
+  const allReports=Object.fromEntries(Object.entries(state.latest||{}).map(([key,value])=>{const age=value.receivedAt?Math.max(0,(Date.now()-Date.parse(value.receivedAt))/1000):Infinity;const maxAge=({M1:180,M2:360,M3:540,M5:900,M15:2700,M30:5400,H1:10800,H4:43200,D1:259200,W1:1814400,MN1:7776000})[key]||180;return [key,{...analyze(value),feedFresh:age<=maxAge}]}));
+  const scenario=buildTradeScenario(allReports),previousScenario=before.signalStates?.TRADE_SCENARIO;
+  let scenarioAlert=null;
+  if(previousScenario&&previousScenario.key!==scenario.key){
+    const label=(previousScenario.entryConfirmed&&!scenario.entryConfirmed?"MTF СЦЕНАРИЙ ОТМЕНЁН · ":"MTF ОБНОВЛЕНИЕ · ")+scenario.label+" · "+scenario.stages.map(x=>x.tf+": "+x.status).join(" | ");
+    scenarioAlert={type:"TRADE_SCENARIO",label,key:"MTF_SCENARIO:"+scenario.key};
+  }
+  await setSignalState("TRADE_SCENARIO",{key:scenario.key,label:scenario.label,entryConfirmed:scenario.entryConfirmed});
+
   const confluences=levelConfluences();
   if(p.notify===true)for(const ev of assessFixedLevels(tf,p.gold)){
     if(ev.type==="APPROACH"&&!HTF.includes(tf))continue;
@@ -94,6 +103,7 @@ export async function POST(request){
       if(fresh)outgoing.push(candidate);
     }
   }
+  if(p.notify===true&&scenarioAlert){const fresh=await addEvent({key:scenarioAlert.key,timeframe:"MTF",type:scenarioAlert.type,label:scenarioAlert.label,price:report.price});if(fresh)outgoing.push(scenarioAlert);}
   if(outgoing.length){
     const message=["GULSIYA · EXNESS MT5 · "+tf,"Цена: "+report.price,...outgoing.map(x=>x.label)].join("\n");
     try{await sendTelegram(message)}catch(error){console.error("Telegram alert failed",error)}
