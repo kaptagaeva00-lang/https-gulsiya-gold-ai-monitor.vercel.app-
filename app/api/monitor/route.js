@@ -17,9 +17,10 @@ function sessionRange(bars,tz,startMinute,endMinute){
   const previousEntry=[...groups.entries()].filter(([date])=>date<today).sort((a,b)=>b[0].localeCompare(a[0]))[0];
   const previous=previousEntry?build(previousEntry[0],previousEntry[1]):null;
   const active=nowMinute>=startMinute&&nowMinute<endMinute,complete=nowMinute>=endMinute;
-  return {high:current?.high??null,low:current?.low??null,count:current?.count??0,sessionDate:current?.sessionDate??(started?today:null),lastBarTime:current?.lastBarTime??null,active,complete,state:!started?"Ещё не началась":!current?"Ожидаем первые закрытые свечи":complete?"Диапазон сформирован":"Диапазон формируется",previous};
+  return {high:current?.high??null,low:current?.low??null,count:current?.count??0,sessionDate:current?.sessionDate??(started?today:null),lastBarTime:current?.lastBarTime??null,active,complete,state:!started?"Ещё не началась":!current?"Ожидаем первые закрытые свечи":complete?"Диапазон сформирован":"Диапазон формируется",dayLabel:current?(complete?"Сегодняшняя сессия":"Сегодняшняя сессия · формируется"):previous?"Вчерашняя сессия · "+previous.sessionDate:"Не сформирована",previous};
 }
 function sessionLevelEvent(bars,range,side){
+  if(range?.active)return {status:"Формируется — снятие ещё не оценивается",type:"FORMING",level:side==="high"?range.high:range.low,sessionDate:range.sessionDate};
   const ref=range?.complete&&range?.lastBarTime?range:range?.previous;
   if(!ref)return {status:"Уровень ещё не сформирован",type:"NONE"};
   const level=side==="high"?Number(ref.high):Number(ref.low),later=bars.filter(b=>toMs(b.time)>ref.lastBarTime).sort((a,b)=>toMs(a.time)-toMs(b.time));
@@ -68,7 +69,12 @@ export async function GET(){
   const staleTimeframes=Object.entries(feedStatus).filter(([,v])=>!v.fresh).map(([tf])=>tf);
   const dojiSource=Object.fromEntries(TFS.map(tf=>[tf,{candles:closedBars(tf,s.latest||{})}]));
   const additionalLevels=buildDojiLinesByTimeframe(dojiSource,TFS);
-  const dojiEvents=TFS.flatMap(tf=>additionalLevels[tf].filter(line=>line.distance!=null&&line.distance<=3).map(line=>({type:"ADDITIONAL_LEVEL_APPROACH",timeframe:tf,sourceTf:tf,price:line.price,at:line.candleTime,distance:line.distance,barsAgo:line.barsAgo,label:"Приближение к линии Doji"})));
+  const dojiEvents=TFS.flatMap(tf=>additionalLevels[tf].flatMap(line=>{
+    const out=[];
+    if(line.barsAgo===0)out.push({type:"ADDITIONAL_LEVEL_FORMED",timeframe:tf,sourceTf:tf,price:line.price,at:line.candleTime,touches:line.touches,crossings:line.crossings,label:"Сформирован дополнительный уровень"});
+    if(line.distance!=null&&line.distance<=3)out.push({type:"ADDITIONAL_LEVEL_APPROACH",timeframe:tf,sourceTf:tf,price:line.price,at:line.candleTime,distance:line.distance,barsAgo:line.barsAgo,label:"Приближение к дополнительному уровню"});
+    return out;
+  }));
   const liquidity=buildLiquiditySnapshot(s.latest||{}),freshReports=Object.fromEntries(Object.entries(reports).map(([tf,r])=>[tf,{...r,feedFresh:feedStatus[tf]?.fresh===true}])),dailyBiasResult=dailyBias(freshReports,liquidity,reports.M1?.price),scenario=buildTradeScenario(freshReports);
   return Response.json({
     ok:freshTimeframes.length>0,
