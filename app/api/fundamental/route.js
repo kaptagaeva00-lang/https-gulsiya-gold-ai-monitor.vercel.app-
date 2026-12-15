@@ -63,22 +63,20 @@ function directionFromForecast(name, forecast, previous) {
 }
 function assess(event) {
   const e=correction(event),name=String(e.name||"").toLowerCase();
-  if(e.goldDirection)return e;
   const actual=parseValue(e.actual),forecast=parseValue(e.forecast),previous=parseValue(e.previous);
+  const normalized={...e,actual:Number.isFinite(actual)?e.actual:null,forecast:Number.isFinite(forecast)?e.forecast:null,previous:Number.isFinite(previous)?e.previous:null};
+  if(e.goldDirection)return normalized;
   const lowerIsUsdStrong=/unemployment|jobless claims|initial claims|continuing claims|claims/.test(name);
   const higherIsUsdStrong=/non.?farm|payroll|employment change|retail sales|gdp|ism|pmi|durable goods|industrial production|housing starts|consumer confidence|hourly earnings|wage|cpi|inflation|pce|ppi|interest rate|fomc|fed funds|federal funds|personal income|personal spending/.test(name);
-  if(e.actual==null||!Number.isFinite(actual)) {
+  if(normalized.actual==null) {
     const direction=directionFromForecast(name,forecast,previous);
-    const usdStrong=direction==="pressure";
-    return {...e,goldDirection:direction,goldImpact:direction==="support"?"Прогноз указывает на более слабый USD — предварительная поддержка золота":direction==="pressure"?"Прогноз указывает на более сильный USD — предварительное давление на золото":"Ожидание публикации; явного перевеса нет",impactNote:forecast!=null&&previous!=null?"Сравнение прогноза с предыдущим значением — предварительный сценарий, не фактический результат.": "Недостаточно значений для сценария до публикации."};
+    return {...normalized,goldDirection:direction,goldImpact:direction==="support"?"Прогноз указывает на более слабый USD — предварительная поддержка золота":direction==="pressure"?"Прогноз указывает на более сильный USD — предварительное давление на золото":"Ожидание публикации; явного перевеса нет",impactNote:forecast!=null&&previous!=null?"Сравнение прогноза с предыдущим значением — предварительный сценарий, не фактический результат.":"Недостаточно значений для сценария до публикации."};
   }
   if(!Number.isFinite(forecast)||(!lowerIsUsdStrong&&!higherIsUsdStrong)){
-    return {...e,goldDirection:"mixed",goldImpact:"Направление не определено по этому показателю",impactNote:"Факт получен, но без сопоставимого прогноза или однозначного правила реакции USD не приписываем публикации направленный эффект."};
+    return {...normalized,goldDirection:"mixed",goldImpact:"Направление не определено по этому показателю",impactNote:"Факт получен, но без сопоставимого прогноза или однозначного правила реакции USD не приписываем публикации направленный эффект."};
   }
-  const delta=actual-forecast;
-  const usdStrong=lowerIsUsdStrong?delta<0:delta>0;
-  const direction=delta===0?"neutral":usdStrong?"pressure":"support";
-  return {...e,goldDirection:direction,goldImpact:direction==="support"?"Факт слабее для USD, чем прогноз — поддержка золота":direction==="pressure"?"Факт сильнее для USD, чем прогноз — давление на золото":"Факт совпал с прогнозом — нейтрально",impactNote:"Факт "+(delta>0?"выше":delta<0?"ниже":"равен")+" прогнозу на "+Math.abs(delta)+". Предыдущее значение показывает динамику, но рыночный сюрприз определяется отклонением от прогноза."};
+  const delta=actual-forecast,usdStrong=lowerIsUsdStrong?delta<0:delta>0,direction=delta===0?"neutral":usdStrong?"pressure":"support";
+  return {...normalized,goldDirection:direction,goldImpact:direction==="support"?"Факт слабее для USD, чем прогноз — поддержка золота":direction==="pressure"?"Факт сильнее для USD, чем прогноз — давление на золото":"Факт совпал с прогнозом — нейтрально",impactNote:"Факт "+(delta>0?"выше":delta<0?"ниже":"равен")+" прогнозу на "+Math.abs(delta)+". Предыдущее значение показывает динамику, но рыночный сюрприз определяется отклонением от прогноза."};
 }
 export async function GET(request) {
   const language=new URL(request.url).searchParams.get("lang")==="en"?"en":"ru";
