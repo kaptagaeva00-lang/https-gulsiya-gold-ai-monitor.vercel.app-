@@ -98,7 +98,7 @@ export async function GET(request) {
   const news=newsRows.filter(x=>{
     const title=String(x.title||"")+" "+String(x.description||"");
     const time=epoch(x.publishedAt??x.published_at??x.time??x.date);
-    return time!=null&&time>=newsCutoff&&/gold|bullion|precious metal|xau|federal reserve|\\bfed\\b|powell|interest rate|rate cut|rate hike|inflation|treasury yield|bond yield|us dollar|dollar index|central bank|tariff|sanction|geopolit|war|conflict|trade war|us debt|government shutdown|trump|золот|доллар|фрс|инфляц|ставк|пошлин|санкц|геополит|войн/i.test(title);
+    return time!=null&&time>=newsCutoff&&/gold|bullion|precious metal|xau|federal reserve|\bfed\b|powell|interest rate|rate cut|rate hike|inflation|treasury yield|bond yield|us dollar|dollar index|central bank|tariff|sanction|geopolit|war|conflict|trade war|us debt|government shutdown|trump|золот|доллар|фрс|инфляц|ставк|пошлин|санкц|геополит|войн/i.test(title);
   }).sort((a,b)=>(epoch(b.publishedAt??b.published_at??b.time??b.date)||0)-(epoch(a.publishedAt??a.published_at??a.time??a.date)||0)).slice(0,20);
   const history=events.filter(x=>x.actual!=null&&epoch(x.time??x.date??x.timestamp)>=now-30*86400000);const support=history.filter(x=>x.goldDirection==="support").length,pressure=history.filter(x=>x.goldDirection==="pressure").length,mixed=history.filter(x=>x.goldDirection==="mixed").length,neutral=history.filter(x=>x.goldDirection==="neutral").length;
   const bias=support>pressure+mixed?"Умеренная фундаментальная поддержка золота":pressure>support+mixed?"Фундаментальное давление на золото":"Смешанный фундаментальный фон";
