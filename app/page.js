@@ -124,23 +124,45 @@ function oteGuidance(r){
  if(trend==="медвежья"&&zone==="premium")return reached?"Premium и OTE достигнуты: ждать снятие buy-side liquidity и подтверждающую красную свечу.":"Premium: OTE ещё не достигнута; ждать sweep buy-side liquidity, вход в OTE и подтверждение SELL.";
  return "Структура не подтверждена: OTE не использовать как самостоятельную точку входа.";
 }
+function closedCandleLabel(r,tf,tz,lang="ru"){
+ const bar=r?.lastClosedCandle;if(!bar)return null;
+ const open=Number(bar.open),close=Number(bar.close),high=Number(bar.high),low=Number(bar.low),range=high-low;
+ const kind=range>0&&Math.abs(open-close)<range*.1?"Doji":close>open?"Бычья":close<open?"Медвежья":"Doji";
+ const raw=Number(bar.time),time=raw<1e11?raw*1000:raw,d=new Date(time);
+ if(!Number.isFinite(time)||Number.isNaN(d.getTime()))return null;
+ const ms={M1:60000,M2:120000,M3:180000,M5:300000,M15:900000,M30:1800000,H1:3600000,H4:14400000}[tf];
+ if(ms)d.setTime(d.getTime()+ms);
+ else if(tf==="D1")d.setUTCDate(d.getUTCDate()+1);
+ else if(tf==="W1")d.setUTCDate(d.getUTCDate()+7);
+ else if(tf==="MN1")d.setUTCMonth(d.getUTCMonth()+1,1);
+ const clock=d.toLocaleTimeString(lang==="en"?"en-US":"ru-RU",{timeZone:tz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+ return "Закрылась "+clock+" · "+kind+" · "+fmt(close,3);
+}
 function FrameCard({tf,r,data,tz,lang="ru"}){
- const ok=r?.status==="ok"&&r?.feedFresh!==false,liq=nearestLiquidity(r),isHtf=["MN1","W1","D1","H4","H1"].includes(tf),level=fixedLevelSnapshot(tf,data,Number(r?.price)),trend=r?.swings?.trend||r?.trend;
- const smt=/^SMT (BUY|SELL)$/.test(String(r?.smt||""))?r.smt.replace("SMT ",""):"нет подтверждения";
- const stoch=r?.stochasticDivergence==="бычья"?"BUY":r?.stochasticDivergence==="медвежья"?"SELL":"нет подтверждения";
- const williams=r?.williamsR?.divergence==="бычья"?"BUY":r?.williamsR?.divergence==="медвежья"?"SELL":r?.williamsR?.divergence==="недостаточно истории"?"недостаточно истории":"нет подтверждения";
- const dominanceText=dominance(r);
- const internal=r?.internalLiquidity?.includes("не снята")?"не снята":r?.internalLiquidity?.includes("снята")?"снята":r?.liquiditySweep?.direction?"снята":"не подтверждено";
- const structure=trend==="бычья"?"Восходящий тренд · HH / HL":trend==="медвежья"?"Нисходящий тренд · LH / LL":trend==="боковая/переходная"?"Переход / диапазон":"не определена";
- return translateTree(<article className="tfcard"><div className="tfhead"><b>{tf}</b><span className={ok?"live":"offline"}>{ok?"LIVE":"WAIT"}</span></div>
- {ok?<><strong className="price">{fmt(r.price)}</strong><div className="split"><b className="green">BUY {fmt(r.probability?.buy)}%</b><b className="red">SELL {fmt(r.probability?.sell)}%</b></div>
- <p><b>Направление:</b> {tfDirection(r)} · <b>Структура:</b> {structure}</p><p><b>Режим:</b> {r.marketMode||"—"} · <b>Покупатели / продавцы:</b> {dominanceText}</p>
- <p className="small muted">Сила движения: {r.trendStrength||"—"} · Волатильность: {r.volatility||"—"} · {r.volatilityChange||"—"}</p><p className="small muted">Диапазон: {fmt(r?.range?.low)} — {fmt(r?.range?.high)} · Импульс: {r.impulse?.state==="усиливается"?(r.impulse.direction||"")+" · подтверждён":"нет подтверждённого импульса"}</p>
- <p className="small muted">Ликвидность сверху: {fmt(liq?.above)} · снизу: {fmt(liq?.below)}</p><p className="small muted">Внутренний ориентир: {fmt(r?.swings?.idmHigh||r?.swings?.idmLow||r?.liquidity?.internalHigh||r?.liquidity?.internalLow)} · {internal}</p>
- <p className="small">SMT: {smt} · Stochastic: {stoch} · Williams %R: {williams}</p>
+ const ok=r?.status==="ok"&&r?.feedFresh!==false,liq=nearestLiquidity(r),isHtf=["MN1","W1","D1","H4","H1"].includes(tf),level=fixedLevelSnapshot(tf,data,Number(r?.price)),trend=r?.swings?.trend||r?.trend,ote=r?.ote;
+ const smt=String(r?.smt||"").startsWith("SMT ")?r.smt.replace("SMT ","SMT на "):null;
+ const stoch=r?.stochasticDivergence==="бычья"?"Стохастик на BUY":r?.stochasticDivergence==="медвежья"?"Стохастик на SELL":null;
+ const rsi=r?.rsiDivergence==="бычья"?"RSI на BUY":r?.rsiDivergence==="медвежья"?"RSI на SELL":null;
+ const structure=trend==="бычья"?"Восходящая · HH / HL":trend==="медвежья"?"Нисходящая · LH / LL":null;
+ const pressure=r?.pressure?.label,strength=r?.pressure?.strength;
+ const candle=closedCandleLabel(r,tf,tz,lang),consolidation=r?.marketMode==="Консолидация"||r?.range?.confirmed===true;
+ const oteInstruction=ote?(Number(r?.price)>=Number(ote.low)&&Number(r?.price)<=Number(ote.high)?"OTE достигнута · ждать подтверждения":"Ждать OTE на "+ote.direction):null;
+ return translateTree(<article className="tfcard"><div className="tfhead"><b>{tf}</b><span className={ok?"live":"offline"}>{ok?"LIVE":"VOID"}</span></div>
+ {ok?<><strong className="price">{fmt(r.price,3)}</strong><div className="split"><b className="green">BUY {fmt(r.probability?.buy)}%</b><b className="red">SELL {fmt(r.probability?.sell)}%</b></div>
+ {candle&&<p className="small muted">{candle}</p>}
+ {structure&&<p><b>Структура:</b> {structure}</p>}
+ {trend&&<p><b>Положение цены:</b> {r?.premiumDiscount==="premium"?"Premium":r?.premiumDiscount==="discount"?"Discount":"—"}</p>}
+ {ote&&<p className="small"><b>OTE:</b> {fmt(ote.low,3)} — {fmt(ote.high,3)} · {ote.direction}{ote.testLabel?" · "+ote.testLabel:""}</p>}
+ {oteInstruction&&<p className="small">{oteInstruction}</p>}
+ {ote?.target!=null&&<p className="small">Цель: {fmt(ote.target,3)}</p>}
+ {!consolidation&&r?.marketMode&&<p className="small"><b>Фаза:</b> {r.marketMode}</p>}
+ {!consolidation&&r?.phase&&<p className="small muted">{r.phase}</p>}
+ <p className="small muted">Волатильность: {r.volatility||"—"} · ATR {fmt(r.atr,2)}{trend==="бычья"?" · вверх":trend==="медвежья"?" · вниз":""}</p>
+ {pressure&&<p className="small"><b>Давление:</b> {pressure}{strength?" · "+strength+" импульс":""}</p>}
+ {smt&&<p className="small">{smt}</p>}{stoch&&<p className="small">{stoch}</p>}{rsi&&<p className="small">{rsi}</p>}
  {isHtf&&<><p className="small muted">HTF сверху: {fmt(level.above?.price)} · снизу: {fmt(level.below?.price)}</p><p className="small">{level.state}</p></>}
- <p className="small muted">Premium / Discount: {r?.premiumDiscount||"—"} · OTE: {r?.ote ?fmt(r.ote.low)+" — "+fmt(r.ote.high)+" · "+r.ote.direction:"не рассчитана"}</p><p className="small">{oteGuidance(r)}</p>
- <p className="small muted">Последняя закрытая свеча: {r.barTime?new Date(r.barTime).toLocaleString(lang==="en"?"en-US":"ru-RU",{timeZone:tz}):"—"}</p></>:<p className="small muted">Нет свежих данных EXNESS MT5 по этому таймфрейму.</p>}
+ {liq?.above!=null&&<p className="small muted">Ликвидность сверху: {fmt(liq.above,3)} · снизу: {fmt(liq.below,3)}</p>}
+ </>:<p className="small muted">Нет свежих данных EXNESS MT5 по этому таймфрейму.</p>}
  </article>,lang);
 }
 export default function Home(){
