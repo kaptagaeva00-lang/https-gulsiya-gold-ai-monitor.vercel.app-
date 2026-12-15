@@ -80,7 +80,7 @@ function assess(event) {
 }
 export async function GET(request) {
   const language=new URL(request.url).searchParams.get("lang")==="en"?"en":"ru";
-  const now=Date.now(),from=new Date(now-35*86400000).toISOString(),to=new Date(now+35*86400000).toISOString();
+  const now=Date.now(),from=new Date(now-30*86400000).toISOString(),to=new Date(now+7*86400000).toISOString();
   const [calendarResult,newsResult]=await Promise.allSettled([
     getJson(`/calendar?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&countries=US&importance=high&limit=500`),
     getJson("/news/market?symbol=XAUUSD&language="+language+"&country=US&maxResults=30")
@@ -98,13 +98,13 @@ export async function GET(request) {
   const news=newsRows.filter(x=>{
     const title=String(x.title||"")+" "+String(x.description||"");
     const time=epoch(x.publishedAt??x.published_at??x.time??x.date);
-    return time!=null&&time>=newsCutoff&&/gold|bullion|precious metal|xau|federal reserve|fed |inflation|treasury yield|us dollar|dollar index|золот|доллар|фрс|инфляц|ставк/i.test(title);
+    return time!=null&&time>=newsCutoff&&/gold|bullion|precious metal|xau|federal reserve|\\bfed\\b|powell|interest rate|rate cut|rate hike|inflation|treasury yield|bond yield|us dollar|dollar index|central bank|tariff|sanction|geopolit|war|conflict|trade war|us debt|government shutdown|trump|золот|доллар|фрс|инфляц|ставк|пошлин|санкц|геополит|войн/i.test(title);
   }).sort((a,b)=>(epoch(b.publishedAt??b.published_at??b.time??b.date)||0)-(epoch(a.publishedAt??a.published_at??a.time??a.date)||0)).slice(0,20);
   const history=events.filter(x=>x.actual!=null&&epoch(x.time??x.date??x.timestamp)>=now-30*86400000);const support=history.filter(x=>x.goldDirection==="support").length,pressure=history.filter(x=>x.goldDirection==="pressure").length,mixed=history.filter(x=>x.goldDirection==="mixed").length,neutral=history.filter(x=>x.goldDirection==="neutral").length;
   const bias=support>pressure+mixed?"Умеренная фундаментальная поддержка золота":pressure>support+mixed?"Фундаментальное давление на золото":"Смешанный фундаментальный фон";
   const latest=[...events].filter(x=>x.actual!=null).sort((a,b)=>(epoch(b.time??b.date??b.timestamp)||0)-(epoch(a.time??a.date??a.timestamp)||0))[0]||null;
-  const upcoming=events.filter(x=>{const t=epoch(x.time??x.date??x.timestamp);return t>now&&t<=now+30*86400000&&x.actual==null;}).sort((a,b)=>epoch(a.time??a.date??a.timestamp)-epoch(b.time??b.date??b.timestamp));
+  const upcoming=events.filter(x=>{const t=epoch(x.time??x.date??x.timestamp);return t>now&&t<=now+7*86400000&&x.actual==null;}).sort((a,b)=>epoch(a.time??a.date??a.timestamp)-epoch(b.time??b.date??b.timestamp));
   const confidence=support+pressure+mixed>=4?"Средняя":support+pressure+mixed>=1?"Низкая":"Недостаточно данных";
-  const outlook30d=upcoming.length?("В ближайшие 30 дней: "+upcoming.length+" важных USD-публикаций. Ближайшие сценарии: "+upcoming.slice(0,5).map(x=>String(x.name||"Событие")+" — прогноз "+(x.forecast??"—")+", предыдущее "+(x.previous??"—")+". "+(x.goldImpact||"Направление пока не определено")+".").join(" ")): "В ближайшие 30 дней нет доступных подтверждённых событий высокой важности в календаре.";
+  const outlook30d=upcoming.length?("В ближайшие 7 дней: "+upcoming.length+" важных USD-публикаций. Ближайшие сценарии: "+upcoming.slice(0,5).map(x=>String(x.name||"Событие")+" — прогноз "+(x.forecast??"—")+", предыдущее "+(x.previous??"—")+". "+(x.goldImpact||"Направление пока не определено")+".").join(" ")): "В ближайшие 7 дней нет доступных подтверждённых событий высокой важности в календаре.";
   return Response.json({ok:calendarResult.status==="fulfilled",updatedAt:new Date().toISOString(),bias,impact:support>pressure+mixed?"Поддержка":pressure>support+mixed?"Давление":"Смешанное",confidence,counts:{support,pressure,mixed,neutral},events,news,lastResult:latest,outlook30d,errors:{calendar:calendarResult.status==="rejected"?String(calendarResult.reason?.message||calendarResult.reason):null,news:newsResult.status==="rejected"?String(newsResult.reason?.message||newsResult.reason):null}}, {headers:{"Cache-Control":"no-store, max-age=0"}});
 }
