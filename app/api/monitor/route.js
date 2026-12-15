@@ -1,6 +1,7 @@
 import { getState } from "@/lib/state";
 import { analyze, buildTradeScenario } from "@/lib/analysis";
 import { FIXED_LEVELS, assessFixedLevels, levelConfluences } from "@/lib/fixed-levels";
+import { buildDojiLinesByTimeframe } from "@/lib/doji-lines";
 export const dynamic="force-dynamic";
 const TF_SECONDS={M1:60,M2:120,M3:180,M5:300,M15:900,M30:1800,H1:3600,H4:14400,D1:86400,W1:604800,MN1:2592000};
 const TFS=["MN1","W1","D1","H4","H1","M30","M15","M5","M3","M2","M1"];
@@ -65,6 +66,9 @@ export async function GET(){
   }
   const freshTimeframes=Object.entries(feedStatus).filter(([,v])=>v.fresh).map(([tf])=>tf);
   const staleTimeframes=Object.entries(feedStatus).filter(([,v])=>!v.fresh).map(([tf])=>tf);
+  const dojiSource=Object.fromEntries(TFS.map(tf=>[tf,{candles:closedBars(tf,s.latest||{})}]));
+  const additionalLevels=buildDojiLinesByTimeframe(dojiSource,TFS);
+  const dojiEvents=TFS.flatMap(tf=>additionalLevels[tf].filter(line=>line.distance!=null&&line.distance<=3).map(line=>({type:"ADDITIONAL_LEVEL_APPROACH",timeframe:tf,sourceTf:tf,price:line.price,at:line.candleTime,distance:line.distance,barsAgo:line.barsAgo,label:"Приближение к линии Doji"})));
   const liquidity=buildLiquiditySnapshot(s.latest||{}),freshReports=Object.fromEntries(Object.entries(reports).map(([tf,r])=>[tf,{...r,feedFresh:feedStatus[tf]?.fresh===true}])),dailyBiasResult=dailyBias(freshReports,liquidity,reports.M1?.price),scenario=buildTradeScenario(freshReports);
   return Response.json({
     ok:freshTimeframes.length>0,
@@ -78,10 +82,11 @@ export async function GET(){
     fixedLevels: FIXED_LEVELS,
     fixedLevelConfluences: levelConfluences(),
     fixedLevelEvents,
+    additionalLevels,
     liquidity,
     dailyBias:dailyBiasResult,
     scenario,
-    events:(s.events||[]).filter(e=>!String(e.type||"").startsWith("LEVEL_")||/^LEVEL_(APPROACH|WICK_TOUCH|BODY_CROSS)/.test(String(e.type||""))).slice(0,30),
+    events:[...dojiEvents,...(s.events||[]).filter(e=>!String(e.type||"").startsWith("LEVEL_")||/^LEVEL_(APPROACH|WICK_TOUCH|BODY_CROSS)/.test(String(e.type||"")))].slice(0,30),
     persistence:s.persistence||"checking",
     persistenceWarning:s.persistence==="memory_only"?"Сохранение истории недоступно: хранилище временно приостановлено. Текущий поток MT5 принимается, но состояние может сбрасываться.":null,
     telegram:{registered:Boolean(s.telegramChatId)}
