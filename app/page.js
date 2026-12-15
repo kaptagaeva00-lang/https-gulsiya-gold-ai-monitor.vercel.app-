@@ -10,7 +10,7 @@ const TABS=[
 const fmt=v=>v===null||v===undefined||v===""?"—":v;
 const COMMON_TZ=[["Asia/Bishkek","Kyrgyzstan"],["Asia/Almaty","Kazakhstan"],["Asia/Tashkent","Uzbekistan"],["Asia/Dubai","UAE · Dubai"],["Europe/Istanbul","Türkiye · Istanbul"],["Europe/London","United Kingdom · London"],["Europe/Berlin","Germany · Berlin"],["America/New_York","United States · New York"],["America/Chicago","United States · Chicago"],["America/Los_Angeles","United States · Los Angeles"],["Asia/Tokyo","Japan · Tokyo"],["Asia/Singapore","Singapore"],["Asia/Kolkata","India · Kolkata"],["Australia/Sydney","Australia · Sydney"],["Pacific/Auckland","New Zealand · Auckland"]];
 const ALL_TZ=typeof Intl!=="undefined"&&Intl.supportedValuesOf?Intl.supportedValuesOf("timeZone"):[];
-const TZ_OPTIONS=[...COMMON_TZ,...ALL_TZ.filter(z=>!COMMON_TZ.some(x=>x[0]===z)).map(z=>[z,z.replace(/_/g," ").replace(/\\//g," · ")])];
+const TZ_OPTIONS=[...COMMON_TZ,...ALL_TZ.filter(z=>!COMMON_TZ.some(x=>x[0]===z)).map(z=>[z,z.replace(/_/g," ").replaceAll("/"," · ")])];
 const zoneClock=tz=>new Date().toLocaleTimeString("en-GB",{timeZone:tz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const zoneOffset=tz=>new Intl.DateTimeFormat("en-US",{timeZone:tz,timeZoneName:"longOffset"}).formatToParts(new Date()).find(x=>x.type==="timeZoneName")?.value?.replace("GMT","UTC")||"UTC";
 const localMinutes=tz=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:tz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return Number(p.hour)*60+Number(p.minute)};
