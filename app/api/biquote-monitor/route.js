@@ -112,7 +112,7 @@ export async function GET(){
  const errors=TFS.filter(tf=>reports[tf]?.status!=="ok").map(tf=>reports[tf]?.error||tf+": нет свежих данных");
  return Response.json({
   ok:ready.length>0,source:"Exness MT5",provider:"Exness MT5",fetchedAt:new Date().toISOString(),durationMs:Date.now()-started,
-  timeframes:TFS,readyTimeframes:ready,missingTimeframes:TFS.filter(tf=>!ready.includes(tf)),reports,quote,price:Number.isFinite(Number(price))?Number(price):null,
+  timeframes:TFS,readyTimeframes:ready,missingTimeframes:TFS.filter(tf=>!ready.includes(tf)),reports,quote,price:price!==null&&price!==undefined&&Number.isFinite(Number(price))?Number(price):null,
   quoteFresh,quoteAgeSeconds,marketState:quote?.marketState??"unknown",
   news:{ok:newsResult.status==="fulfilled",items:news,error:newsResult.status==="rejected"?String(newsResult.reason?.message||newsResult.reason):null},
   calendar:{ok:calendarResult.status==="fulfilled",items:calendar,error:calendarResult.status==="rejected"?String(calendarResult.reason?.message||calendarResult.reason):null},
