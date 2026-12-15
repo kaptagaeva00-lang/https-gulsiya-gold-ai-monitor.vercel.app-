@@ -39,7 +39,7 @@ function sessionCountdown(zone,active,open,close,date=new Date()){
 }
 function getSessionStatus(displayZone){
  const date=new Date(),rows=[
-  {name:"Азия",zone:"Asia/Tokyo",open:"09:00",close:"18:00"},
+  {name:"Азия",zone:"Asia/Bishkek",open:"06:00",close:"12:00"},
   {name:"Лондон",zone:"Europe/London",open:"08:00",close:"17:00"},
   {name:"Нью-Йорк",zone:"America/New_York",open:"08:00",close:"17:00"}
  ];
