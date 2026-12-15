@@ -154,8 +154,8 @@ function closedCandleLabel(r,tf,tz,lang="ru"){
  const clock=d.toLocaleTimeString(lang==="en"?"en-US":"ru-RU",{timeZone:tz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
  return "Закрылась "+clock+" · "+kind+" · "+fmt(close,3);
 }
-function FrameCard({tf,r,data,tz,lang="ru"}){
- const ok=r?.status==="ok"&&r?.feedFresh!==false,liq=nearestLiquidity(r),isHtf=["MN1","W1","D1","H4","H1"].includes(tf),level=fixedLevelSnapshot(tf,data,Number(r?.price)),trend=r?.swings?.trend||r?.trend,ote=r?.ote;
+function FrameCard({tf,r,data,tz,lang="ru",fresh}){
+ const ok=r?.status==="ok"&&r?.feedFresh!==false&&fresh!==false,liq=nearestLiquidity(r),isHtf=["MN1","W1","D1","H4","H1"].includes(tf),level=fixedLevelSnapshot(tf,data,Number(r?.price)),trend=r?.swings?.trend||r?.trend,ote=r?.ote;
  const smt=String(r?.smt||"").startsWith("SMT ")?r.smt.replace("SMT ","SMT на "):null;
  const stoch=r?.stochasticDivergence==="бычья"?"Стохастик на BUY":r?.stochasticDivergence==="медвежья"?"Стохастик на SELL":null;
  const rsi=r?.rsiDivergence==="бычья"?"RSI на BUY":r?.rsiDivergence==="медвежья"?"RSI на SELL":null;
