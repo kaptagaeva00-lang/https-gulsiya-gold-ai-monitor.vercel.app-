@@ -113,5 +113,5 @@ export async function POST(request){
 
 export async function GET(){
   const state=await getState();
-  return Response.json({ok:true,packetCount:state.packetCount||0,lastReceived:state.lastReceived,timeframes:Object.keys(state.latest||{}),latest:Object.fromEntries(Object.entries(state.latest||{}).map(([tf,value])=>[tf,{goldBars:value.gold?.length||0,silverBars:value.silver?.length||0,notify:value.notify}])),persistence:state.persistence||(process.env.BLOB_READ_WRITE_TOKEN?"vercel_blob_private":"memory_only")});
+  return Response.json({ok:true,ingestConfigured:Boolean(process.env.MT5_INGEST_SECRET),persistenceConfigured:Boolean((process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL)&&process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.BLOB_READ_WRITE_TOKEN),packetCount:state.packetCount||0,lastReceived:state.lastReceived,timeframes:Object.keys(state.latest||{}),latest:Object.fromEntries(Object.entries(state.latest||{}).map(([tf,value])=>[tf,{goldBars:value.gold?.length||0,silverBars:value.silver?.length||0,notify:value.notify}])),persistence:state.persistence||(process.env.BLOB_READ_WRITE_TOKEN?"vercel_blob_private":"memory_only")});
 }
