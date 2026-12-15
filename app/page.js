@@ -140,10 +140,14 @@ function closeWarning(tf){
  const h=Math.floor(remaining/3600000),m=Math.floor(remaining%3600000/60000);
  return tf+": закрытие через "+(h?h+" ч ":"")+m+" мин · "+close.toLocaleTimeString("ru-RU",{timeZone:"Asia/Bishkek",hour:"2-digit",minute:"2-digit"});
 }
-function closedCandleLabel(r,tf,tz,lang="ru"){
+function closedCandleInfo(r,tf,tz,lang="ru"){
  const bar=r?.lastClosedCandle;if(!bar)return null;
  const open=Number(bar.open),close=Number(bar.close),high=Number(bar.high),low=Number(bar.low),range=high-low;
- const kind=range>0&&Math.abs(open-close)<range*.1?"Doji":close>open?"Бычья":close<open?"Медвежья":"Doji";
+ if(![open,close,high,low].every(Number.isFinite)||range<0)return null;
+ const body=Math.abs(close-open),ratio=range>0?body/range:0,atr=Number(r?.atr)||0,rangeAtr=atr>0?range/atr:null;
+ const direction=close>open?"Бычья":close<open?"Медвежья":"Нейтральная";
+ const kind=ratio<.1?"Doji":direction;
+ const strength=ratio<.1?"нейтральная":rangeAtr!==null&&ratio>=.65&&rangeAtr>=1.2?"импульсная":ratio>=.35&&(!rangeAtr||rangeAtr>=.8)?"средняя":"слабая";
  const raw=Number(bar.time),time=raw<1e11?raw*1000:raw,d=new Date(time);
  if(!Number.isFinite(time)||Number.isNaN(d.getTime()))return null;
  const ms={M1:60000,M2:120000,M3:180000,M5:300000,M15:900000,M30:1800000,H1:3600000,H4:14400000}[tf];
@@ -151,8 +155,8 @@ function closedCandleLabel(r,tf,tz,lang="ru"){
  else if(tf==="D1")d.setUTCDate(d.getUTCDate()+1);
  else if(tf==="W1"){const add=(6-d.getUTCDay()+7)%7||7;d.setUTCDate(d.getUTCDate()+add);}
  else if(tf==="MN1")d.setUTCMonth(d.getUTCMonth()+1,1);
- const clock=d.toLocaleTimeString(lang==="en"?"en-US":"ru-RU",{timeZone:tz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
- return "Закрылась "+clock+" · "+kind+" · "+fmt(close,3);
+ const closeTime=d.toLocaleString(lang==="en"?"en-US":"ru-RU",{timeZone:tz,day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+ return {open,high,low,close,kind,direction,strength,closeTime,bodyRatio:Math.round(ratio*100),rangeAtr:rangeAtr===null?null:Number(rangeAtr.toFixed(2))};
 }
 function FrameCard({tf,r,data,tz,lang="ru",fresh}){
  const ok=r?.status==="ok"&&r?.feedFresh!==false&&fresh!==false,liq=nearestLiquidity(r),isHtf=["MN1","W1","D1","H4","H1"].includes(tf),level=fixedLevelSnapshot(tf,data,Number(r?.price)),trend=r?.swings?.trend||r?.trend,ote=r?.ote;
@@ -161,13 +165,13 @@ function FrameCard({tf,r,data,tz,lang="ru",fresh}){
  const rsi=r?.rsiDivergence==="бычья"?"RSI на BUY":r?.rsiDivergence==="медвежья"?"RSI на SELL":null;
  const structure=trend==="бычья"?"Восходящая · HH / HL":trend==="медвежья"?"Нисходящая · LH / LL":null;
  const pressure=r?.pressure?.label,strength=r?.pressure?.strength;
- const candle=closedCandleLabel(r,tf,tz,lang),consolidation=["Консолидация","Переход / диапазон","Затухание импульса"].includes(r?.marketMode)||r?.range?.confirmed===true;
+ const candle=closedCandleInfo(r,tf,tz,lang),consolidation=["Консолидация","Переход / диапазон","Затухание импульса"].includes(r?.marketMode)||r?.range?.confirmed===true;
  const oteInstruction=ote?(Number(r?.price)>=Number(ote.low)&&Number(r?.price)<=Number(ote.high)?"OTE достигнута · ждать подтверждения":"Ждать OTE на "+ote.direction):null;
  return translateTree(<article className="tfcard"><div className="tfhead"><b>{tf}</b><span className={ok?"live":"offline"}>{ok?"LIVE":"VOID"}</span></div>
  {ok?<><strong className="price">{fmt(r.price,3)}</strong><div className="split"><b className="green">BUY {fmt(r.probability?.buy)}%</b><b className="red">SELL {fmt(r.probability?.sell)}%</b></div>
- {candle&&<p className="small muted">{candle}</p>}
+ {candle&&<div className="small muted"><p><b>{candle.direction} · {candle.strength} свеча</b> · Закрытие: {candle.closeTime}</p><p>OHLC · O {fmt(candle.open,3)} · H {fmt(candle.high,3)} · L {fmt(candle.low,3)} · C {fmt(candle.close,3)}</p></div>}
  {structure&&<p><b>Структура:</b> {structure}</p>}
- {trend&&<p><b>Положение цены:</b> {r?.premiumDiscount==="premium"?"Premium":r?.premiumDiscount==="discount"?"Discount":"—"}</p>}
+ {trend&&<p><b>Положение цены:</b> {r?.premiumDiscount==="premium"?"Premium":r?.premiumDiscount==="discount"?"Discount":"—"} · относительно последнего swing {fmt(r?.swings?.swingLow,3)}–{fmt(r?.swings?.swingHigh,3)}</p>}
  {ote&&<p className="small"><b>OTE:</b> {fmt(ote.low,3)} — {fmt(ote.high,3)} · {ote.direction}{ote.testLabel?" · "+ote.testLabel:""}</p>}
  {oteInstruction&&<p className="small">{oteInstruction}</p>}
  {ote?.target!=null&&<p className="small">Цель: {fmt(ote.target,3)}</p>}
@@ -177,7 +181,7 @@ function FrameCard({tf,r,data,tz,lang="ru",fresh}){
  {pressure&&<p className="small"><b>Давление:</b> {pressure}{strength?" · "+strength+" импульс":""}</p>}
  {smt&&<p className="small">{smt}</p>}{stoch&&<p className="small">{stoch}</p>}{rsi&&<p className="small">{rsi}</p>}
  {isHtf&&<><p className="small muted">HTF сверху: {fmt(level.above?.price)} · снизу: {fmt(level.below?.price)}</p><p className="small">{level.state}</p></>}
- {liq?.above!=null&&<p className="small muted">Ликвидность сверху: {fmt(liq.above,3)} · снизу: {fmt(liq.below,3)}</p>}
+ {(liq?.above!=null||liq?.below!=null)&&<p className="small muted">Ближайшая ликвидность · сверху: {fmt(liq.above,3)} · снизу: {fmt(liq.below,3)}</p>}
  </>:<p className="small muted">Нет свежих данных EXNESS MT5 по этому таймфрейму.</p>}
  </article>,lang);
 }
@@ -228,7 +232,7 @@ export default function Home(){
    <Panel title="⑤ История и прогноз на 30 дней"><p><b>История за 30 дней:</b> Поддержка золота — {fundamental?.counts?.support??0}, давление — {fundamental?.counts?.pressure??0}, смешанные — {fundamental?.counts?.mixed??0}, нейтральные — {fundamental?.counts?.neutral??0}.</p><p>{fundamental?.outlook30d||"Недостаточно данных для надёжного прогноза."}</p><p className="small muted">История помогает определить фон, но не заменяет реакцию цены. Направление до публикации предварительное; решающее значение имеет отклонение факта от прогноза.</p></Panel>
    <Panel title="⑥ Фундаментальный + технический анализ"><p><b>Техническая картина:</b> {bias>=58?"Преимущество BUY":bias<=42?"Преимущество SELL":"Смешанная картина"} · BUY {Math.round(bias)}% / SELL {100-Math.round(bias)}%.</p><p><b>Фундаментальный фон:</b> {fundamental?.bias||"Недостаточно данных"}.</p><p><b>Сопоставление:</b> {fundamental?.impact==="Поддержка"&&bias>=58?"Технический и фундаментальный фон поддерживают BUY.":fundamental?.impact==="Давление"&&bias<=42?"Технический и фундаментальный фон поддерживают SELL.":"Факторы не дают единого подтверждения — ждать закрытия свечи, структуры и реакции цены."}</p></Panel>
   </>}
-  {tab==="sessions"&&<><Panel title="Торговые сессии"><div className="reportgrid">{sessions.map(x=><article className="report" key={x.name}><b>{x.name}</b><span>{x.active?"АКТИВНА":"НЕ АКТИВНА"}</span><span>Локальное время: {x.localTime} · {x.zone}</span><span>Открытие / закрытие: {x.open}–{x.close}</span><span>{x.active?"До закрытия":"До открытия"}: {x.countdown}</span><span>Ваше время: {x.displayTime}</span></article>)}</div></Panel><Panel title="Kill Zones"><div className="reportgrid">{killZones.map(x=><article className="report" key={x.name}><b>{x.name}</b><span>{x.time} · {x.active?"АКТИВНА":"НЕ АКТИВНА"}</span><span>Время указано по Бишкеку.</span></article>)}</div><div className="report"><b>Обзор рынка сейчас</b><p>H4: {fmt(h4?.marketMode)} · H1: {fmt(h1?.marketMode)} · M15: {fmt(m15?.marketMode)}.</p><p>Общий контекст: {h4?.trend==="бычья"&&h1?.trend==="бычья"?"Старшие периоды поддерживают BUY.":h4?.trend==="медвежья"&&h1?.trend==="медвежья"?"Старшие периоды поддерживают SELL.":"Направления старших периодов расходятся."}</p><p>Цена: {fmt(currentPrice)} · Asia High / Low: {fmt(asiaHigh)} / {fmt(asiaLow)} · London High / Low: {fmt(data?.liquidity?.london?.high)} / {fmt(data?.liquidity?.london?.low)}. London → NY High / Low: {fmt(data?.liquidity?.londonPreNYHigh)} / {fmt(data?.liquidity?.londonPreNYLow)} · {fmt(data?.liquidity?.londonPreNYSweep)}.</p><p>{sessionOutlook}</p><p><b>London Kill Zone:</b> если цена ещё внутри Asia range, наблюдать снятие Asia High/Low. Возврат внутрь после sweep и подтверждение M5/M15 — возможный сценарий манипуляции; закрепление за границей и ретест — сценарий продолжения.</p><p><b>New York:</b> ориентироваться на London High/Low. Sweep уровня с возвратом внутрь и подтверждением может дать сценарий разворота; удержание за границей с ретестом — продолжения.</p><p className="small muted">Это условные сценарии наблюдения, а не прогноз гарантированного импульса.</p></div><p className="muted small">Временное окно — фильтр активности, не самостоятельный сигнал. Для сценария нужны снятие ликвидности, закрытие свечи и подтверждение структуры.</p></Panel></>}
+  {tab==="sessions"&&<><Panel title="Торговые сессии"><div className="reportgrid">{sessions.map(x=><article className="report" key={x.name}><b>{x.name}</b><span>{x.active?"АКТИВНА":"НЕ АКТИВНА"}</span><span>Локальное время: {x.localTime} · {x.zone}</span><span>Открытие / закрытие: {x.open}–{x.close}</span><span>{x.active?"До закрытия":"До открытия"}: {x.countdown}</span><span>Ваше время: {x.displayTime}</span></article>)}</div></Panel><Panel title="Kill Zones"><div className="reportgrid">{killZones.map(x=><article className="report" key={x.name}><b>{x.name}</b><span>{x.time} · {x.active?"АКТИВНА":"НЕ АКТИВНА"}</span><span>Время указано по Бишкеку.</span></article>)}</div><p className="muted small">Временное окно — фильтр активности, не самостоятельный сигнал. Для сценария нужны снятие ликвидности, закрытие свечи и подтверждение структуры.</p></Panel></>}
 
   {tab==="events"&&<Panel title="События и уведомления"><div className="metric"><span className="muted">Telegram</span><b>{data?.telegram?.registered?"Подключён":"Ожидает /start в Telegram"}</b></div>{events.length?events.map((e,i)=><div className="event" key={e.key||i}><b>{e.timeframe} · {e.label||e.type}</b><span className="muted small">{e.price} · {e.at?new Date(e.at).toLocaleString("ru-RU",{timeZone:tz}):""}</span></div>):<p className="muted">События появятся после подтверждённых сигналов.</p>}<p className="muted small">Telegram получает новые подтверждённые события без повторов. При открытом мониторе проверка выполняется каждые 5 секунд; для работы 24/7 без открытого сайта нужен серверный планировщик.</p></Panel>}
   <footer className="muted small">Аналитика не размещает сделки.</footer>
