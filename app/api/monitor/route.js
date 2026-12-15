@@ -37,10 +37,23 @@ function sessionLevelEvent(bars,range,side){
   }
   return lastEvent||{status:"Не тронут",type:"NONE",level,sessionDate:ref.sessionDate};
 }
+
+function londonPreNYRange(bars){
+  const parts=(v,tz)=>Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(v)).map(x=>[x.type,x.value]));
+  const boundary=(tz,y,m,d,h,minute)=>{const target=Date.UTC(y,m-1,d,h,minute);let guess=target;for(let i=0;i<4;i++){const p=parts(guess,tz),seen=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute);guess+=target-seen;}return guess;};
+  const now=Date.now(),groups=new Map();
+  for(const bar of bars){const time=toMs(bar.time);if(!time||time>now)continue;const lp=parts(time,"Europe/London"),np=parts(time,"America/New_York"),lm=+lp.hour*60+ +lp.minute;if(lm<480||lm>=1020)continue;const nyOpen=boundary("America/New_York",+np.year,+np.month,+np.day,8,0);if(time>=nyOpen)continue;const key=lp.year+"-"+lp.month+"-"+lp.day,row=groups.get(key)||{key,bars:[],nyOpen};row.bars.push({...bar,__time:time});groups.set(key,row);}
+  const row=[...groups.values()].sort((a,b)=>b.key.localeCompare(a.key))[0];
+  if(!row?.bars.length)return {londonPreNYHigh:null,londonPreNYLow:null,londonPreNYState:"Недостаточно данных",londonPreNYHighState:"—",londonPreNYLowState:"—",londonPreNYDate:null};
+  const high=Math.max(...row.bars.map(x=>+x.high)),low=Math.min(...row.bars.map(x=>+x.low)),locked=now>=row.nyOpen,post=bars.map(x=>({...x,__time:toMs(x.time)})).filter(x=>x.__time>=row.nyOpen&&x.__time<=now).sort((a,b)=>a.__time-b.__time);
+  const sweptHigh=post.some(x=>+x.high>high&&+x.close<=high),sweptLow=post.some(x=>+x.low<low&&+x.close>=low),acceptedHigh=post.length>=2&&+post.at(-1).close>high&&+post.at(-2).close>high,acceptedLow=post.length>=2&&+post.at(-1).close<low&&+post.at(-2).close<low;
+  return {londonPreNYHigh:Number(high.toFixed(3)),londonPreNYLow:Number(low.toFixed(3)),londonPreNYDate:row.key,londonPreNYLocked:locked,londonPreNYState:locked?"Зафиксирован на открытии Нью-Йорка":"Формируется до открытия Нью-Йорка",londonPreNYHighState:!locked?"Формируется":acceptedHigh?"Закрепление выше":sweptHigh?"Снята сверху · возврат внутрь":"Не снята",londonPreNYLowState:!locked?"Формируется":acceptedLow?"Закрепление ниже":sweptLow?"Снята снизу · возврат внутрь":"Не снята",londonPreNYSweep:!locked?null:sweptHigh&&sweptLow?"Двусторонний сбор ликвидности":sweptHigh?"Свип London High Нью-Йорком":sweptLow?"Свип London Low Нью-Йорком":"Свип не обнаружен"};
+}
+
 function buildLiquiditySnapshot(latest){
   const d=closedBars("D1",latest).at(-1),w=closedBars("W1",latest).at(-1),m=closedBars("MN1",latest).at(-1),m5=closedBars("M5",latest).slice(-500),rawD=Array.isArray(latest?.D1?.gold)?latest.D1.gold:[];
   const make=(tz,start,end)=>{const range=sessionRange(m5,tz,start,end);return {...range,highEvent:sessionLevelEvent(m5,range,"high"),lowEvent:sessionLevelEvent(m5,range,"low")};};
-  return {PDH:d?.high??null,PDL:d?.low??null,PDClose:d?.close??null,PWH:w?.high??null,PWL:w?.low??null,PWClose:w?.close??null,PWTime:w?.time??null,PMH:m?.high??null,PML:m?.low??null,PMClose:m?.close??null,dailyOpen:rawD.at(-1)?.open??null,asia:make("Asia/Bishkek",360,720),london:make("Europe/London",480,1020),newYork:make("America/New_York",480,1020)};
+  return {PDH:d?.high??null,PDL:d?.low??null,PDClose:d?.close??null,PWH:w?.high??null,PWL:w?.low??null,PWClose:w?.close??null,PWTime:w?.time??null,PMH:m?.high??null,PML:m?.low??null,PMClose:m?.close??null,dailyOpen:rawD.at(-1)?.open??null,asia:make("Asia/Bishkek",360,720),london:make("Europe/London",480,1020),newYork:make("America/New_York",480,1020),...londonPreNYRange(m5)};
 }
 function dailyBias(reports,liquidity,priceValue){
   const d1=reports?.D1,h4=reports?.H4,price=Number(priceValue??reports?.M1?.price),open=Number(liquidity?.dailyOpen);
