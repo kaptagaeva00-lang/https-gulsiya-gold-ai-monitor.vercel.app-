@@ -22,7 +22,9 @@ async function getJson(path) {
   return JSON.parse(body);
 }
 function macroRelevant(name) {
-  const label=String(name||"");if(/CPI.*(index|NSA index)|index.*CPI/i.test(label))return false;return /non.?farm payroll|payrolls|employment change|consumer price|(^|[^A-Za-z])CPI([^A-Za-z]|$)|core CPI|PCE|FOMC|federal funds rate|interest rate decision|unemployment rate|average hourly earnings|retail sales|ISM|JOLTS|initial jobless claims/i.test(label);
+  const label=String(name||"");
+  if(/CPI.*(index|NSA index)|index.*CPI/i.test(label))return false;
+  return /non.?farm payroll|payrolls|employment change|employment situation|consumer price|(^|[^A-Za-z])CPI([^A-Za-z]|$)|core CPI|PCE|PPI|FOMC|federal funds rate|interest rate decision|unemployment rate|average hourly earnings|wage|retail sales|ISM|PMI|JOLTS|initial jobless claims|continuing claims|gross domestic product|\bGDP\b|durable goods|industrial production|housing starts|consumer confidence|Michigan sentiment|ADP employment|trade balance|personal income|personal spending|Fed chair|Powell/i.test(label);
 }
 function correction(raw) {
   const time=epoch(raw.time??raw.date??raw.timestamp??raw.releaseDate);
@@ -53,23 +55,30 @@ function correction(raw) {
 function directionFromForecast(name, forecast, previous) {
   if (!Number.isFinite(forecast) || !Number.isFinite(previous) || forecast===previous) return "neutral";
   const n=String(name||"").toLowerCase();
-  const jobs=/non.?farm|payroll|employment change|retail sales|gdp|ism|pmi/.test(n);
-  const unemployment=/unemployment rate/.test(n);
-  const usdStrong=unemployment?forecast<previous:jobs||/wage|earnings|cpi|inflation|pce|interest rate|fomc|fed funds/.test(n)?forecast>previous:false;
+  const lowerIsUsdStrong=/unemployment|jobless claims|initial claims|continuing claims|claims/.test(n);
+  const higherIsUsdStrong=/non.?farm|payroll|employment change|retail sales|gdp|ism|pmi|durable goods|industrial production|housing starts|consumer confidence|hourly earnings|wage|cpi|inflation|pce|ppi|interest rate|fomc|fed funds|federal funds|personal income|personal spending/.test(n);
+  if(!lowerIsUsdStrong&&!higherIsUsdStrong)return "neutral";
+  const usdStrong=lowerIsUsdStrong?forecast<previous:forecast>previous;
   return usdStrong?"pressure":"support";
 }
 function assess(event) {
-  const e=correction(event),name=String(e.name||"");
+  const e=correction(event),name=String(e.name||"").toLowerCase();
   if(e.goldDirection)return e;
   const actual=parseValue(e.actual),forecast=parseValue(e.forecast),previous=parseValue(e.previous);
+  const lowerIsUsdStrong=/unemployment|jobless claims|initial claims|continuing claims|claims/.test(name);
+  const higherIsUsdStrong=/non.?farm|payroll|employment change|retail sales|gdp|ism|pmi|durable goods|industrial production|housing starts|consumer confidence|hourly earnings|wage|cpi|inflation|pce|ppi|interest rate|fomc|fed funds|federal funds|personal income|personal spending/.test(name);
   if(e.actual==null||!Number.isFinite(actual)) {
     const direction=directionFromForecast(name,forecast,previous);
-    return {...e,goldDirection:direction,goldImpact:direction==="support"?"Прогноз мягче предыдущего значения — предварительная поддержка золота":direction==="pressure"?"Прогноз сильнее предыдущего значения — предварительное давление на золото":"Ожидание публикации; явного перевеса нет",impactNote:"До выхода факта это только сценарий по прогнозу и предыдущему значению, не подтверждённая реакция рынка."};
+    const usdStrong=direction==="pressure";
+    return {...e,goldDirection:direction,goldImpact:direction==="support"?"Прогноз указывает на более слабый USD — предварительная поддержка золота":direction==="pressure"?"Прогноз указывает на более сильный USD — предварительное давление на золото":"Ожидание публикации; явного перевеса нет",impactNote:forecast!=null&&previous!=null?"Сравнение прогноза с предыдущим значением — предварительный сценарий, не фактический результат.": "Недостаточно значений для сценария до публикации."};
+  }
+  if(!Number.isFinite(forecast)||(!lowerIsUsdStrong&&!higherIsUsdStrong)){
+    return {...e,goldDirection:"mixed",goldImpact:"Направление не определено по этому показателю",impactNote:"Факт получен, но без сопоставимого прогноза или однозначного правила реакции USD не приписываем публикации направленный эффект."};
   }
   const delta=actual-forecast;
-  const unemployment=/unemployment rate/.test(name.toLowerCase());
-  const direction=!Number.isFinite(forecast)||delta===0?"neutral":(unemployment?delta<0:delta>0)?"pressure":"support";
-  return {...e,goldDirection:direction,goldImpact:direction==="support"?"Факт мягче прогноза — поддержка золота":direction==="pressure"?"Факт сильнее прогноза — давление на золото":"Факт совпал с прогнозом — нейтрально",impactNote:"Сравнивать факт с прогнозом; предыдущее значение показывает направление изменения, но само по себе не является сюрпризом для рынка."};
+  const usdStrong=lowerIsUsdStrong?delta<0:delta>0;
+  const direction=delta===0?"neutral":usdStrong?"pressure":"support";
+  return {...e,goldDirection:direction,goldImpact:direction==="support"?"Факт слабее для USD, чем прогноз — поддержка золота":direction==="pressure"?"Факт сильнее для USD, чем прогноз — давление на золото":"Факт совпал с прогнозом — нейтрально",impactNote:"Факт "+(delta>0?"выше":delta<0?"ниже":"равен")+" прогнозу на "+Math.abs(delta)+". Предыдущее значение показывает динамику, но рыночный сюрприз определяется отклонением от прогноза."};
 }
 export async function GET(request) {
   const language=new URL(request.url).searchParams.get("lang")==="en"?"en":"ru";
@@ -84,7 +93,7 @@ export async function GET(request) {
   const events=rows.filter(e=>{
     const importance=String(e.importance??e.impact??"").toLowerCase();
     const high=importance==="high"||importance.includes("3")||importance.includes("важ");
-    return high&&(e.countryCode==="US"||e.currency==="USD")&&macroRelevant(e.name);
+    const country=String(e.countryCode??e.country??"").toUpperCase(),currency=String(e.currency??"").toUpperCase();return high&&(country==="US"||country==="USA"||country.includes("UNITED STATES")||currency==="USD")&&macroRelevant(e.name);
   }).map(assess).sort((a,b)=>(epoch(a.time??a.date??a.timestamp)||0)-(epoch(b.time??b.date??b.timestamp)||0));
   const newsRows=Array.isArray(newsPayload)?newsPayload:asArray(newsPayload?.items??newsPayload?.articles??newsPayload?.data);
   const newsCutoff=now-7*86400000;
